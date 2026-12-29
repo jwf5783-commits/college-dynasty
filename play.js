@@ -1,0 +1,92 @@
+// One hands-on play: movement, throwing, catching, running. No DOM, so test/play.js can run thousands.
+// Units are yards and seconds. The offense always goes toward +x. The field is 36 units wide.
+(function (root) {
+'use strict';
+const WIDE = 36, DT = 1 / 60;
+// Routes are [downfield, toward the middle] steps from the receiver's start.
+const RT = { go: [[45, 1]], slant: [[3, 0], [18, 13]], hitch: [[7, 0], [5.6, .5]], out: [[7, 0], [8, -5]], post: [[12, 0], [42, 14]], corner: [[12, 2], [32, -4]], dig: [[11, 0], [12.5, 24]], cross: [[4, 1], [8, 26]], seam: [[45, 2]], flat: [[1.5, -9]], swing: [[3, -10], [12, -11]], stop: [[5, 1], [4.6, 1]], leak: [[3, 0], [9, 3]] };
+const SETS = { short: [['Slants', 'slant', 'slant', 'flat', 'leak'], ['Hitches', 'hitch', 'hitch', 'seam', 'swing'], ['Mesh', 'cross', 'out', 'cross', 'swing'], ['Stick', 'slant', 'out', 'stop', 'swing']], deep: [['Four verts', 'go', 'go', 'seam', 'leak'], ['Post dig', 'post', 'dig', 'flat', 'swing'], ['Smash', 'corner', 'hitch', 'seam', 'leak'], ['Post corner', 'post', 'corner', 'cross', 'leak']], run: [['Inside', 'slant', 'go', 'stop', ''], ['Outside', 'go', 'go', 'stop', '']] };
+SETS.pass = SETS.short.concat(SETS.deep);
+const TYPES = { reg: { v: 20, base: .22, pk: 1.6, pd: .1, range: 1, err: 1 }, bul: { v: 33, base: .1, pk: 1.1, pd: .02, range: .72, err: .8 }, sky: { v: 34, base: 1.35, pk: 7, pd: .13, range: .96, err: 1.3 } };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), hyp = Math.hypot;
+
+// o: {los, togo, call, set, show, real, qb, rb, wr1, wr2, te, ol, rush, cover, lvl, slow, rnd}
+function create(o) {
+  const R = o.rnd || Math.random, los = o.los, set = SETS[o.call][o.set % SETS[o.call].length], sp = v => 5.7 + (v - 50) * .032;
+  const rec = [['wr1', los - .6, 4, 1, set[1], o.wr1], ['wr2', los - .6, 32, -1, set[2], o.wr2], ['te', los - 1, 25.5, -1, set[3], o.te], ['rb', los - 6, 21.5, -1, set[4], o.rb]].map(([k, x, y, ins, rt, v]) => ({ k, x, y, v, sp: sp(v) - (k === 'te' ? .5 : 0), path: (RT[rt] || []).map(([a, b]) => [x + a, clamp(y + b * ins, 1.2, WIDE - 1.2)]), i: 0, vx: 0, vy: 0, stop: rt === 'hitch' || rt === 'stop', off: 1 }));
+  const D = [], dsp = sp(o.cover) + o.lvl * .045, d = (role, x, y, s, m) => D.push({ role, x: los + x, y, sp: s, m, vx: 0, vy: 0, stun: 0, tr: [], hx: x, hy: y });
+  const line = [[12.5, 0], [16.2, 1], [19.8, 2], [23.5, 3]]; for (const [y] of line) d('dl', 1.2, y, 5 + (o.rush - 60) * .02 + o.lvl * .05);
+  const s = o.show, cx = { box: 2.2, base: 4, shell: 6.5 }[s]; d('cb', cx, 4.6, dsp, 0); d('cb', cx, 31.4, dsp, 1); d('lb', s === 'box' ? 3 : 4.5, 25, dsp - .7, 2); d('lb', s === 'box' ? 3 : 4.5, 17, dsp - .6, 3);
+  if (s === 'box') { d('lb', 3, 11, dsp - .6, -1); d('fs', 11, 18, dsp, -1); } else { d('fs', s === 'shell' ? 14 : 11, 11, dsp, 0); d('fs', s === 'shell' ? 14 : 9, 25, dsp, 1); }
+  const P = { o, t: 0, phase: 'pre', set: set[0], los, qb: { x: los - 5, y: 18, off: 1 }, rec, D, ol: [11, 14.4, 18, 21.6, 25].slice(0, 5).map(y => ({ x: los - .8, y: y - .1, off: 1 })), ball: null, car: null, out: null, jt: 0, cool: 0, imm: 0, dive: 0, R };
+  const edge = (o.ol - o.rush) / 14, run = o.call === 'run';
+  const runFree = () => 1.75 + (o.ol - o.rush) / 40 + R() * 1.8 - o.lvl * .02 - (o.real === 'box' ? .55 : 0) + (o.real === 'shell' ? .3 : 0);
+  P.runFree = runFree; D.filter(x => x.role === 'dl').forEach(x => { x.free = run ? runFree() : Math.max(1.5, 2.15 + edge * .5 - Math.log(1 - R() * .97) * 1.5 - o.lvl * .03); });
+  const ex = D.find(x => x.m === -1 && x.role === 'lb'); if (ex && o.real === 'box') { ex.role = 'bl'; ex.free = 1.1 + R() * .9; }
+  if (o.real === 'box' && !ex && R() < .7) { const b = D[7]; b.role = 'bl'; b.free = 1.2 + R() * .8; }
+  P.lane = run ? (set[0] === 'Inside' ? 18 + (R() - .5) * 5 : R() < .5 ? 7.5 : 28.5) : 0; return P;
+}
+const maxRange = P => 30 + (P.o.qb - 50) * .5;
+function spec(P, type, dist) { const k = TYPES[type]; return { T: k.base + dist / k.v, pk: k.pk + dist * k.pd }; }
+// Turns a pull (in yards) into a landing point, limited by the arm.
+function aim(P, dx, dy, type) { const r = maxRange(P) * TYPES[type].range, d = hyp(dx, dy), s = d > r ? r / d : 1; return { x: P.qb.x + dx * s, y: P.qb.y + dy * s, d: Math.min(d, r), max: d >= r }; }
+const gauss = R => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(6.283 * R());
+function throwTo(P, x, y, type) {
+  if (P.phase !== 'live' || P.o.call === 'run') return false; const q = P.qb, dist = hyp(x - q.x, y - q.y), e = (.22 + clamp((88 - P.o.qb) / 60, 0, .8) + dist * .012) * TYPES[type].err, s = spec(P, type, dist);
+  P.ball = { x0: q.x, y0: q.y, x1: x + gauss(P.R) * e, y1: y + gauss(P.R) * e, t: 0, T: s.T, pk: s.pk, type, x: q.x, y: q.y, z: 2, seen: new Set() }; P.phase = 'air';
+  // The receiver who can best reach the ball goes and gets it.
+  let best = null, bd = 9; for (const r of P.rec) { const px = r.x + r.vx * s.T, py = r.y + r.vy * s.T, need = hyp(P.ball.x1 - r.x, P.ball.y1 - r.y) / s.T, g = hyp(P.ball.x1 - px, P.ball.y1 - py) + Math.max(0, need - r.sp) * 1.5; if (g < bd) { bd = g; best = r; } }
+  P.tgt = best; for (const d of P.D) d.react = .22 + P.R() * .22 - P.o.lvl * .012; return true;
+}
+function move(P, e, dx, dy, sp, turn) { const l = hyp(dx, dy) || 1, k = Math.min(1, turn * DT), s = l < .25 ? 0 : sp; e.vx += (dx / l * s - e.vx) * k; e.vy += (dy / l * s - e.vy) * k; e.x += e.vx * DT; e.y = clamp(e.y + e.vy * DT, .3, WIDE - .3); }
+function finish(P, r, extra) { P.phase = 'end'; P.out = Object.assign({ r, y: 0, to: 0 }, extra); }
+function carry(P, e, k) { P.car = e; P.phase = 'run'; P.imm = Math.max(P.imm, k || .12); e.stop = 0; P.t2 = 0; }
+function down(P, note) { const c = P.car, y = Math.round(c.x - P.los); finish(P, P.o.call, { y, who: c.k, note }); }
+function act(P, a) { // up | down | dive, only with the ball
+  if (P.phase !== 'run' || P.dive) return false; if (a === 'dive') { P.dive = .34; return true; } if (P.cool > 0) return false; P.jt = .26; P.jd = a === 'up' ? -1 : 1; P.cool = .62; P.imm = .2; return true;
+}
+// Hand the ball off on any pass play, before the snap or just after it.
+function handoff(P) {
+  if (P.o.call === 'run' || !['pre', 'live'].includes(P.phase) || P.t > 1.1) return false; if (P.phase === 'pre') snap(P); P.o.call = 'run'; P.h0 = P.t; P.lane = 18 + (P.R() - .5) * 6; if (P.R() < .3) P.lane = P.R() < .5 ? 8 : 28;
+  for (const d of P.D) if (d.role === 'dl') d.free = P.t + P.runFree(); return true;
+}
+function snap(P) { if (P.phase === 'pre') { P.phase = 'live'; P.t = 0; } }
+function step(P) {
+  if (P.phase === 'pre' || P.phase === 'end') return; const { R, o, qb, D } = P, lvl = o.lvl; P.t += DT; P.cool -= DT; P.imm -= DT;
+  const run = o.call === 'run';
+  if (run && P.phase === 'live') { const b = P.rec[3]; move(P, b, qb.x + 1 - b.x, qb.y - b.y, 5, 8); if (P.t - (P.h0 || 0) > .34) carry(P, b, 0); }
+  for (const r of P.rec) { // routes, then chase a pass, then block
+    if (r === P.car || run && r.k === 'rb') continue;
+    if (P.ball && r === P.tgt) { const b = P.ball, left = Math.max(.05, b.T - b.t), dx = b.x1 - r.x, dy = b.y1 - r.y, l = hyp(dx, dy); if (b.t > .12) { move(P, r, dx, dy, Math.min(r.sp * 1.04, l / left), 11); continue; } }
+    if (P.phase === 'run') { const d = near(D, r.x, r.y); if (d.e) { move(P, r, d.e.x - r.x, d.e.y - r.y, r.sp * .8, 6); if (d.d < 1 && !d.e.blk && R() < .03) { d.e.blk = 1; d.e.stun = .5; } } continue; }
+    const w = r.path[r.i]; if (!w) { r.vx *= .9; r.vy *= .9; continue; } const dx = w[0] - r.x, dy = w[1] - r.y; if (hyp(dx, dy) < .5) { r.i++; if (r.i >= r.path.length && !r.stop) r.path.push([r.x + r.vx * 4, clamp(r.y + r.vy * 4, 1.2, WIDE - 1.2)]); }
+    move(P, r, dx, dy, r.sp * Math.min(1, .45 + P.t * 1.3), 9);
+  }
+  const c = P.car; if (c) { // the ball carrier
+    P.t2 += DT; let vy = 0; if (run && c.x < P.los + .5) vy = clamp((P.lane - c.y) * 2.2, -5, 5); if (P.jt > 0) { P.jt -= DT; vy = P.jd * 11; } let vx = c.sp * (run ? 1 : .955) * Math.min(1, .62 + P.t2 * .7) * (run && c.x < P.los ? .9 : 1) * (P.jt > 0 ? .72 : 1); if (P.dive) { P.dive -= DT; vx = 7.5; vy = 0; if (P.dive <= 0) { c.x = Math.min(c.x, 110); return c.x >= 100 ? score(P) : down(P, 'dive'); } }
+    c.vx = vx; c.vy = vy; c.x += vx * DT; c.y += vy * DT; if (c.x >= 100) return score(P); if (c.y < .2 || c.y > WIDE - .2) return down(P, 'oob');
+  }
+  for (const d of D) { // defenders
+    if (d.stun > 0) { d.stun -= DT; d.vx *= .8; d.vy *= .8; continue; } let tx, ty, s = d.sp;
+    if (c) { const blocked = d.free && P.t < d.free; if (blocked) { move(P, d, .2, (c.y - d.y) * .5, run ? .9 : .4, 5); } else { if (run && !d.free && P.t - (P.h0 || 0) < (d.role === 'fs' ? 1.35 : d.role === 'cb' ? 1.3 : 1.12 - (o.real === 'box' ? .4 : 0) + (o.real === 'shell' ? .15 : 0))) { s *= .25; } const lead = clamp(hyp(c.x - d.x, c.y - d.y) / 9, 0, 1.1); tx = c.x + (c.vx || 0) * lead; ty = c.y + (P.jt > 0 ? 0 : (c.vy || 0) * lead); move(P, d, tx - d.x, ty - d.y, s * (run ? .96 : 1.01), 8); }
+      if (hyp(c.x - d.x, c.y - d.y) < (blocked ? .62 : .95) && P.imm <= 0 && !P.dive) { if (R() < clamp((blocked ? .6 : run ? .14 : .11) + (c.v - o.cover) / 180 - lvl * .004, .02, .6)) { d.stun = .85; P.imm = .12; P.brk = (P.brk || 0) + 1; } else { if (R() < .009) return finish(P, o.call, { y: Math.round(c.x - P.los), to: 1, spot: c.x, who: c.k }); return down(P, 'tackle'); } } continue; }
+    if (d.role === 'dl' || d.role === 'bl') { if (P.t < d.free) { const g = Math.min(1, P.t / d.free); if (d.role === 'dl') { d.x = P.los + .5 - g * 1.4; } else move(P, d, P.los + .8 - d.x, 0, 2, 5); } else move(P, d, qb.x - d.x, qb.y - d.y, d.sp, 7); if (P.phase === 'live' && hyp(qb.x - d.x, qb.y - d.y) < 1) return finish(P, 'sack', { y: Math.round(Math.min(-3, qb.x - P.los)) }); continue; }
+    if (P.ball && P.ball.t > d.react) { const b = P.ball, dd = hyp(b.x1 - d.x, b.y1 - d.y); if (dd < 4 + (b.T - b.t) * d.sp * 1.1) { move(P, d, b.x1 - d.x, b.y1 - d.y, d.sp, 8); continue; } }
+    const deep = o.real === 'shell'; if (d.role === 'fs') { let m = null, bx = -1e9; for (const r of P.rec) { const sc = r.x + r.vx * .8 - Math.abs(r.y - d.y) * (deep ? 1.1 : .6); if (r.k !== 'rb' && sc > bx) { bx = sc; m = r; } } tx = Math.max(m.x + (deep ? 6.5 : 3.8), P.los + (deep ? 13 : 10)); ty = d.hy + (m.y - d.hy) * (deep ? .75 : .55); move(P, d, tx - d.x, ty - d.y, s, 4); continue; }
+    if (d.m >= 0) { const r = P.rec[d.m]; d.tr.push([r.x, r.y, r.vx, r.vy]); const lag = Math.round(clamp((o.call === 'deep' ? .39 : o.call === 'pass' ? .365 : .34) - (o.cover - r.v) / 160 - lvl * .007, .1, .55) * 60), q = d.tr[Math.max(0, d.tr.length - 1 - lag)], cush = d.role === 'cb' ? (o.real === 'shell' ? 3.2 : o.real === 'box' ? .4 : 1.3) : 1; tx = q[0] + q[2] * lag / 60 * .8 + cush; ty = q[1] + q[3] * lag / 60 * .8 + (18 - q[1]) * .03; if (P.t < .3) s *= .4; move(P, d, tx - d.x, ty - d.y, s, 6); }
+  }
+  const b = P.ball; if (b && P.phase === 'air') {
+    b.t += DT; const k = Math.min(1, b.t / b.T); b.x = b.x0 + (b.x1 - b.x0) * k; b.y = b.y0 + (b.y1 - b.y0) * k; b.z = 1.9 - k * .9 + b.pk * 4 * k * (1 - k);
+    if (b.t > .16 && k < .9 && b.z < 2.7) for (const d of D) if (!b.seen.has(d) && !d.free && hyp(d.x - b.x, d.y - b.y) < .85) { b.seen.add(d); const x = R(); if (x < .13 + lvl * .005) return finish(P, 'inc', { to: 2, spot: d.x, note: 'lane' }); if (x < .62) return finish(P, 'inc', { note: 'tipped' }); }
+    if (k >= 1) { const r = P.tgt, rd = r ? hyp(r.x - b.x1, r.y - b.y1) : 99, d = near(D.filter(z => !z.free), b.x1, b.y1), open = r ? near(D, r.x, r.y).d : 9; if (b.y1 < 0 || b.y1 > WIDE || b.x1 > 110) return finish(P, 'inc', { note: 'oob' });
+      if (rd < 1.9) { const tight = clamp((2 - open) / 1.6, 0, 1), jump = b.type === 'sky' ? (r.v - o.cover) / 150 : 0; let p = .95 + (r.v - 75) / 260 - Math.max(0, rd - .9) * .22 - tight * .42 + jump; if (b.type === 'bul') p -= .05 + (hyp(b.x1 - b.x0, b.y1 - b.y0) < 9 ? .06 : 0); if (R() < clamp(p, .08, .985)) { r.x = b.x1; r.y = b.y1; P.ball = null; if (r.x >= 100) { P.car = r; return score(P); } carry(P, r, .12); return; }
+        return R() < tight * (.17 + (o.cover - r.v) / 200 + lvl * .01) ? finish(P, 'inc', { to: 2, spot: b.x1, note: 'pick' }) : finish(P, 'inc', { note: tight > .3 ? 'broken up' : 'dropped' }); }
+      return d.d < 1.6 && R() < .26 + lvl * .008 ? finish(P, 'inc', { to: 2, spot: b.x1, note: 'pick' }) : finish(P, 'inc', { note: 'off target' }); }
+  }
+  if (P.t > 14) finish(P, 'inc', { note: 'whistle' });
+}
+function score(P) { finish(P, P.o.call, { y: Math.ceil(100 - P.los), td: 1, who: P.car.k }); }
+function near(a, x, y) { let e = null, d = 99; for (const q of a) { const h = hyp(q.x - x, q.y - y); if (h < d) { d = h; e = q; } } return { e, d }; }
+const API = { WIDE, DT, SETS, TYPES, create, snap, handoff, step, throwTo, aim, spec, act, maxRange, near };
+if (typeof module !== 'undefined') module.exports = API; else root.Play = API;
+})(typeof self !== 'undefined' ? self : this);
