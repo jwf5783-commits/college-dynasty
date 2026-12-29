@@ -7,3 +7,5 @@ On an iPhone, open the page in Safari, tap Share, then Add to Home Screen. After
 The schools are made up. A team file can be pasted in from the title screen.
 
 Font: Press Start 2P by CodeMan38, SIL Open Font License 1.1.
+
+Menu font: Dynasty Pixel, drawn for this game.

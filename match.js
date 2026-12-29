@@ -23,7 +23,7 @@ function ready() { const G = S.g; G.go = 0; mode = 'pre'; type = 'reg'; thrown =
 function pad() { ui.innerHTML = `<div class="ty">${['bul', 'sky'].map(t => B('t-' + t, t === 'bul' ? 'BULLET' : 'SKY', type === t ? 'on' : '')).join('')}</div>${mode === 'pre' && aud ? B('aud', 'AUDIBLE', 'aud') : ''}${S.tips ? '' : `<p class="tip">Pull back to throw. Tap your running back to hand off.<br>While aiming: tap for a bullet, swipe up for a sky ball. ${B('tip', 'GOT IT')}</p>`}`; }
 const setT = t => { type = t; ui.querySelectorAll('[data-m^=t-]').forEach(b => b.classList.toggle('on', b.dataset.m === 't-' + t)); }, flip = t => { if (mode === 'live' || mode === 'pre') setT(type === t ? 'reg' : t); };
 function fourth() { const G = S.g, d = 117 - G.pos; mode = 'fourth'; P = Play.create(E.handOpts(S, 'pass', set)); tcam = null; msg = `4th & ${100 - G.pos <= G.togo ? 'Goal' : G.togo}`; ui.innerHTML = `<div class="four">${B('go', 'GO FOR IT')}${d <= 62 ? B('fg', `FIELD GOAL<br>${d} YDS`) : ''}${B('punt', 'PUNT')}</div>`; }
-function meter() { const p = E.fgP(S.g.u.k, S.g.pos); mode = 'kick'; msg = ''; ui.innerHTML = '<p class="tip" style="top:auto;bottom:14px">Tap to kick when the marker is in the green.</p>'; const w = Math.max(.08, p * .42); kick = { a: .22 + Math.random() * (.68 - w), w, m: 0, v: 1.15 - p * .35 }; }
+function meter() { const p = E.fgP(S.g.u.k, S.g.pos); mode = 'kick'; msg = ''; ui.innerHTML = '<p class="tip" style="top:auto;bottom:14px">Tap to kick when the marker is in the green.</p>'; const w = Math.max(.08, p * .42); kick = { a: .22 + Math.random() * (.68 - w), w, m: 0, v: (1.15 - p * .35) * (S.g.kv || 1) }; }
 function boot(ok, x1) { const from = S.g.pos; mode = 'fly'; ui.innerHTML = ''; sfx('kick'); fly = { x0: from - 6, x1, t: 0, T: 1.5, y1: ok === false ? 27 : 18 }; }
 const box = () => cv.getBoundingClientRect();
 const pt = e => UI.stage(e);
@@ -59,7 +59,7 @@ function loop(now) {
   draw();
 }
 const clampCam = c => Math.max(3, Math.min(113 - W / PX * .73, c));
-const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, txt = (s, x, y, c, al, sz) => { g.font = `${sz || 8}px PS,monospace`; g.textAlign = al || 'left'; g.fillStyle = c; g.fillText(s, x, y); };
+const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, txt = (s, x, y, c, al, sz) => { g.font = `${sz || 8}px RB,PS,monospace`; g.textAlign = al || 'left'; g.fillStyle = c; g.fillText(s, x, y); };
 const DG = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'], 3: ['111', '001', '011', '001', '111'], 4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'] };
 function field() { // the whole field is painted once, then scrolled
   const c = document.createElement('canvas'); c.width = 124 * PX; c.height = H - 60; const o = g, me = E.me(S), op = T(S.g.opp), home = S.g.home !== false ? me : op, fx = y => (y + 12) * PX, D = c.getContext('2d'), Q = (k, x, y, w, h) => { D.fillStyle = k; D.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }, h = Math.round(36 * PY), sh = 3;
