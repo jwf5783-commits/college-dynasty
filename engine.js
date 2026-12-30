@@ -164,7 +164,7 @@ function expWins(S) {
   return clamp(Math.round(opp.length / (1 + Math.exp(-(t.pres - thin - avg) / 13)) + .2) - dif(S).exp, 3, 11);
 }
 const regoal = S => { S.exp = expWins(S); const g = S.goals.find(x => x.k === 'wins'); if (g) { g.n = S.exp; g.t = `Win ${S.exp} regular-season games`; } };
-function setSlate(S, k) { S.slate = k; mkSched(S); mkGoals(S); }
+function setSlate(S, k) { if (k === S.slate) return; const g = S.goals[2]; S.slate = k; mkSched(S); mkGoals(S); S.goals[2] = g; rank(S); }
 // Conference rounds fill the end of the season and the last one is the rivalry round. Everyone without a conference game that week plays someone from outside.
 function mkSched(S) {
   const wk = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12], sc = Array.from({ length: WEEKS }, () => []), idle = Array.from({ length: WEEKS }, () => []), T = S.teams, met = T.map(() => new Set()), add = (w, a, b) => { sc[w].push([a, b]); met[a].add(b); met[b].add(a); };
@@ -304,6 +304,7 @@ function flip(S, r) {
 }
 function recruit(S, id, act) {
   const r = S.board.find(x => x.id === id); if (r && r.st === 'lost' && act === 'flip') return flip(S, r); if (!r || r.st !== 'open') return 'Already decided';
+  if (r.i >= 70 && /^(nil|prom|pitch)/.test(act) && blocked(S, r)) return 'Stuck at 70 until their must-have improves';
   if (act === 'nil') { const c = nilOf(r); if ((r.nil || 0) > 1) return 'Two deals is the limit'; if (S.fund - reserved(S) < c) return 'Not enough in the scholarship fund'; pay(S, 'nil', c); r.nil = (r.nil || 0) + 1; r.i += Math.round((r.nil > 1 ? 6 : 11) * pull(S, r)); if (r.i > 70 && blocked(S, r)) r.i = 70; decide(S, r); return ''; }
   if (act === 'prom') { if (r.prom) return 'Already promised'; r.prom = 1; r.i += Math.round((r.w.includes('play') ? 14 : 8) * pull(S, r)); if (r.i > 70 && blocked(S, r)) r.i = 70; decide(S, r); return ''; }
   const need = act === 'visit' ? 2 : act === 'offer' ? 0 : 1; if (S.hours < need) return 'No recruiting hours left this week';
@@ -347,7 +348,7 @@ function redshirt(S, id) { const p = P(S, id), why = canRs(S, p); if (why) retur
 const EV = {
   party: { c: S => S.roster.filter(p => p.gpa < 2.5), t: p => `${p.n} (${p.gpa.toFixed(2)} GPA) was out late before an exam.`, o: [['Extra study hall', '+0.30 GPA, -8 morale', (S, p) => { p.gpa += .3; p.mor -= 8; }], ['Let it go', '-0.15 GPA, +4 morale', (S, p) => { p.gpa -= .15; p.mor += 4; }]] },
   dean: { c: S => S.roster.filter(p => p.gpa > 3.3), t: p => `${p.n} made the dean's list.`, o: [['Praise it publicly', '+10 morale, team +0.05 GPA', (S, p) => { p.mor += 10; S.roster.forEach(q => q.gpa += .05); }], ['Reward with a film session', '+90 XP', (S, p) => { addXp(S, p, 90); }]] },
-  bench: { c: S => S.roster.filter(p => p.yr > 1 && !p.rs && !isStarter(S, p)), t: p => `${p.n} asks where they stand. They have been behind the starters all season.`, o: [['Be honest about the depth chart', '-4 morale, +60 XP', (S, p) => { p.mor -= 4; addXp(S, p, 60); }], ['Promise a bigger role', '+12 morale now. Under 5 games played: -25 and may transfer', (S, p) => { p.mor += 12; p.prom = 1; }]] },
+  bench: { c: S => S.roster.filter(p => p.yr > 1 && !p.rs && !p.inj && !p.sus && !isStarter(S, p) && (p.gp || 0) * 2 < me(S).w + me(S).l), t: p => `${p.n} asks where they stand. They have been behind the starters all season.`, o: [['Be honest about the depth chart', '-4 morale, +60 XP', (S, p) => { p.mor -= 4; addXp(S, p, 60); }], ['Promise a bigger role', '+12 morale now. Under 5 games played: -25 and may transfer', (S, p) => { p.mor += 12; p.prom = 1; }]] },
   booster: { team: 1, c: S => me(S).w >= 3 ? S.roster.slice(0, 1) : [], t: () => 'Winning has a booster on the phone, chequebook open.', o: [['Take it for scholarships', '+$10k fund', S => { S.fund = Math.max(S.fund, Math.min(capOf(S), S.fund + 10)); }], ['Steer it to the program', '+3 credits', S => { S.cc += 3; }]] },
   skid: { team: 1, c: S => me(S).l >= 3 ? S.roster.slice(0, 1) : [], t: () => 'The team is flat after the losses. The captains want to talk.', o: [['Players-only meeting', '+6 team morale', S => S.roster.forEach(p => p.mor += 6)], ['Full-pads practice', '+45 XP for everyone, -5 morale', S => S.roster.forEach(p => { addXp(S, p, 45); p.mor -= 5; })]] },
   hosp: { c: S => S.roster.filter(p => p.mor > 65), t: p => `${p.n} organised a visit to the children's hospital.`, o: [['Bring the whole team', '+5 team morale', S => S.roster.forEach(p => p.mor += 5)], ['Bring a recruit along', '+10 interest with your top open target', S => { const r = S.board.filter(r => r.st === 'open').sort((a, b) => b.i - a.i)[0]; if (r) { r.i += 10; decide(S, r); } }]] },
@@ -374,7 +375,7 @@ function rollEvent(S) {
   S.ev = null; if (!chance(S, .6)) return;
   const ks = shuffle(S, Object.keys(EV).filter(k => k !== S.lastEv)); for (const k of ks) { const c = EV[k].c(S); if (c.length) { S.ev = { k, p: pick(S, c).id }; S.lastEv = k; return; } }
 }
-function answer(S, i) { const e = S.ev; if (!e) return; const p = P(S, e.p); const r = p ? EV[e.k].o[i][2](S, p) : ''; tidy(S); S.ev = null; setMine(S); return typeof r === 'string' ? r : ''; }
+function answer(S, i) { const e = S.ev; if (!e) return; const cost = { poach0: 6, flipd0: 4, family1: 2 }[e.k + i]; if (cost && S.fund - reserved(S) < cost) return 'Not enough in the fund after your offers'; if (e.k + i === 'unis0' && S.cc < 3) return 'Not enough credits'; const p = P(S, e.p); const r = p ? EV[e.k].o[i][2](S, p) : ''; tidy(S); S.ev = null; setMine(S); return typeof r === 'string' ? r : ''; }
 const evText = S => { const p = P(S, S.ev.p); return p ? { team: EV[S.ev.k].team, t: EV[S.ev.k].t(p, S), o: EV[S.ev.k].o.map(o => [o[0], o[1]]) } : null; };
 const tidy = S => { S.fans = clamp(Math.round(S.fans), 0, 100); S.roster.forEach(p => { p.mor = clamp(p.mor, 0, 100); p.gpa = clamp(p.gpa, 0, 4); p.ovr = Math.min(p.ovr, 99); }); };
 
@@ -467,7 +468,7 @@ function endPoss(S, _, pos) {
 function tick(S, sec) {
   const g = S.g; if (g.over) return; if (!g.ot) { g.clk -= sec; if (g.clk <= 0) { const len = S.qlen || 120; g.clk = 0;
     if (g.q === 4) { if (g.us !== g.them) return over(S); g.ot = 1; g.kr = 0; g.half = false; g.side = chance(S, .5) ? 'O' : 'D'; g.pos = 75; g.down = 1; g.togo = 10; g.turned = 1; g.brk = 'Overtime'; }
-    else { g.q++; if (g.q === 3) for (const k in g.qw) { g.qw[k].t *= .5; g.qw[k].h *= .6; } g.clk = len; g.brk = g.q === 3 ? 'Half time' : `End of quarter ${g.q - 1}`; if (g.q === 3) { g.side = g.recv === 'O' ? 'D' : 'O'; g.pos = 25; g.down = 1; g.togo = 10; g.turned = 1; g.kr = g.side === 'O' ? 1 : 0; } } } }
+    else { g.q++; if (g.q === 3) g.outs = 2; if (g.q === 3) for (const k in g.qw) { g.qw[k].t *= .5; g.qw[k].h *= .6; } g.clk = len; g.brk = g.q === 3 ? 'Half time' : `End of quarter ${g.q - 1}`; if (g.q === 3) { g.side = g.recv === 'O' ? 'D' : 'O'; g.pos = 25; g.down = 1; g.togo = 10; g.turned = 1; g.kr = g.side === 'O' ? 1 : 0; } } } }
   if (g.side === 'O' && !g.over) newLook(S);
 }
 function over(S) { const g = S.g; low(g); g.over = 1; g.win = g.us > g.them ? 1 : 0; if ((g.hand || 0) >= 6) { const m = g.us - g.them; S.adapt = clamp((S.adapt || 0) + (m >= 14 ? 1.5 : m > 0 ? 1 : m > -14 ? -1 : -1.5), -4, 3); } }
@@ -489,7 +490,14 @@ const low = g => { g.low = Math.min(g.low || 0, g.us - g.them); };
 const logp = (g, t, good) => { low(g); g.log.unshift({ t, good, s: `${g.us}-${g.them}` }); g.last = t; };
 // Called on offense. call: run | short | deep | fg | punt
 // ext is the outcome of a hands-on play: {r, y, to, spot, who, note}. Without it the engine rolls the result.
-function call(S, c, ext) { const x = callPlay(S, c, ext); if (x && !S.g.over) tick(S, c === 'fg' ? 5 : c === 'punt' ? 8 : x.r && (x.r.r === 'inc' || x.r.to) ? 5 : x.td ? 7 : c === 'run' ? 15 : 12); return x; }
+// ext.sec is how long a hands-on play took. The rest of its clock runs off before the next snap, unless you call a timeout.
+function call(S, c, ext) {
+  const g = S.g; if (g) g.ro = 0; const x = callPlay(S, c, ext); if (!x || g.over) return x; const dead = x.r && (x.r.r === 'inc' || x.r.to), all = Math.max(ext && ext.sec ? Math.ceil(ext.sec) : 0, c === 'fg' ? 5 : c === 'punt' ? 8 : dead ? 5 : x.td ? 7 : ext && ext.note === 'oob' ? 7 : c === 'run' ? 15 : 12), part = ext && ext.sec && !dead && !x.td && ext.note !== 'oob' && g.side === 'O' && !g.ot ? Math.min(all, Math.max(1, Math.ceil(ext.sec))) : all, q = g.q;
+  tick(S, part); if (part < all && g.q === q && !g.over && !g.ot && g.clk > 0) g.ro = all - part; return x;
+}
+const outs = g => g.outs === undefined ? 2 : g.outs;
+// Ends the wait between plays. used: how much of the runoff had already gone when you stopped the clock.
+function runoff(S, used) { const g = S.g, r = g.ro || 0; g.ro = 0; if (!r || g.over) return; if (used === undefined || outs(g) < 1) tick(S, r); else { g.outs = outs(g) - 1; if (used > 0) tick(S, Math.min(r, used)); } }
 function callPlay(S, c, ext) {
   const g = S.g; if (!g || g.over || g.side !== 'O') return null; g.kr = 0; const from = g.pos;
   if (c === 'fg') { const ok = ext ? ext.ok : chance(S, fgP(kickOf(g), g.pos)), d = 117 - g.pos, kp = starters(S).K[0]; add(S, kp, 'fa', 1); if (ok) { g.us += 3; add(S, kp, 'fg', 1); add(S, kp, 'fy', d); add(S, kp, 'lk', d); setRec(S, 'lk.p', d, kp); book2(S); S.ct.mk = Math.max(S.ct.mk || 0, d); } logp(g, `${d}-yard field goal is ${ok ? 'good' : 'no good'}.`, ok); endPoss(S, 'D', ok ? 25 : 100 - g.pos); return { c, from, to: 100, ok, txt: g.last }; }
@@ -531,7 +539,7 @@ function autoCall(S) {
   if (g.down === 4) { if (g.togo <= 1 && g.pos > 45) return call(S, 'run'); if (g.pos >= 62) return call(S, 'fg'); if (!(g.q === 4 && g.clk < 45 && g.us < g.them)) return call(S, 'punt'); return call(S, 'deep'); }
   const u = g.u, best = { box: u.deep > u.short + 4 ? 'deep' : 'short', base: 'short', shell: 'run' }[g.show]; return call(S, chance(S, .7) ? best : pick(S, ['run', 'short', 'deep']));
 }
-function simGame(S) { let n = 0; while (!S.g.over && n++ < 400) autoCall(S); }
+function simGame(S) { let n = 0; if (S.g.ro) runoff(S); while (!S.g.over && n++ < 400) autoCall(S); }
 
 /* ---------- weekly flow ---------- */
 function quick(S, h, a, neutral) { const H = S.teams[h], A = S.teams[a]; let m = (rate(H) - rate(A)) * .6 + (neutral ? 0 : 2.5) + norm(S, 0, 11); if (Math.abs(m) < 1) m = m < 0 ? -3 : 3; const lo = clamp(Math.round(norm(S, 14.5, 7)), 0, 35); const real = n => ({ 1: 0, 2: 3, 4: 3, 5: 6, 8: 7, 11: 10 }[n] ?? n), l = real(lo); let w = real(lo + Math.round(Math.abs(m))); if (w <= l) w = l + 3; w = w === 5 ? 6 : w; return m > 0 ? [w, l] : [l, w]; }
@@ -579,7 +587,9 @@ const NM = ['National title', 'Semifinal', 'Quarterfinal'];
 const seedOrder = n => { let a = [1]; while (a.length < n) { const m = a.length * 2 + 1; a = a.flatMap(x => [x, m - x]); } return a; };
 // field: team ids, best seed first. Missing opponents are byes.
 function bracket(f, home) { let z = 1; while (z < f.length) z *= 2; const o = seedOrder(z), g = []; for (let i = 0; i < z; i += 2) { const [x, y] = [o[i], o[i + 1]].sort((a, b) => a - b); g.push(f[y - 1] === undefined ? { h: f[x - 1], a: null, bye: 1, s: [1, 0] } : { h: f[x - 1], a: f[y - 1] }); } const n = Math.log2(z); return { rounds: [g], r: 0, n, seeds: f, home, names: Array.from({ length: n }, (_, i) => NM[n - 1 - i] || (n - i === 5 ? 'First round' : i ? 'Second round' : 'First round')) }; }
-function advance(S, b) { for (const g of b.rounds[b.r]) if (!g.s) g.s = quick(S, g.h, g.a, b.r >= b.home); const w = b.rounds[b.r].map(g => g.s[0] > g.s[1] ? g.h : g.a); b.r++; if (b.r < b.n) { const n = []; for (let i = 0; i < w.length; i += 2) n.push(b.seeds.indexOf(w[i]) < b.seeds.indexOf(w[i + 1]) ? { h: w[i], a: w[i + 1] } : { h: w[i + 1], a: w[i] }); b.rounds.push(n); } else b.win = w[0]; }
+// Another school's win and loss once a postseason game is over. Yours are counted when you play.
+function tally(S, g) { const hw = g.s[0] > g.s[1], W = hw ? g.h : g.a, L = hw ? g.a : g.h; if (W !== S.me) S.teams[W].w++; if (L !== S.me) S.teams[L].l++; }
+function advance(S, b) { for (const g of b.rounds[b.r]) { if (!g.s) g.s = quick(S, g.h, g.a, b.r >= b.home); if (!g.bye) tally(S, g); } const w = b.rounds[b.r].map(g => g.s[0] > g.s[1] ? g.h : g.a); b.r++; if (b.r < b.n) { const n = []; for (let i = 0; i < w.length; i += 2) n.push(b.seeds.indexOf(w[i]) < b.seeds.indexOf(w[i + 1]) ? { h: w[i], a: w[i + 1] } : { h: w[i + 1], a: w[i] }); b.rounds.push(n); } else b.win = w[0]; }
 function endRegular(S) {
   S.phase = 'post'; S.regW = me(S).w; S.regL = me(S).l; const ccs = []; S.confs.forEach((c, ci) => { if (!c.k) return; const o = byConf(S, ci); ccs.push(c.l < 2 || c.x === 2 ? { c: ci, h: o[0].id, a: o[1].id } : { c: ci, h: o[0].id, a: null, s: [1, 0] }); }); S.crank = S.confs[me(S).conf].k ? byConf(S, me(S).conf).indexOf(me(S)) + 1 : 0;
   S.po = { cc: ccs.find(g => !g.s && (g.h === S.me || g.a === S.me)) || null, ccs, rounds: [], r: 0, n: 9, names: [], champs: [], seeds: [], bowl: null, in: false }; if (!S.po.cc) selectField(S);
@@ -648,9 +658,10 @@ const postName = S => inCC(S) ? S.confs[S.po.cc.c].n + ' title game' : S.po.bowl
 const postWhere = S => { if (inCC(S)) return ''; const n = postName(S), r = S.po.bowl ? '' : S.po.names[S.po.r]; return [n === r ? '' : r, CITY[n] || ''].filter(Boolean).join(', '); };
 function postKick(S) { const g = postGame(S); if (!g) return null; return startGame(S, g.h === S.me ? g.a : g.h, !inCC(S) && S.po.r < S.po.home && !S.po.bowl ? g.h === S.me : null, postName(S), bigGame(S)); }
 function finishPost(S) {
-  const po = S.po, cc = inCC(S), mine = postGame(S); if (mine && S.g) { const x = S.g; mine.s = mine.h === S.me ? [x.us, x.them] : [x.them, x.us]; if (!cc) x.win ? me(S).w++ : me(S).l++; crowd(S, x); after(S, false, x); S.last = { opp: x.opp, us: x.us, them: x.them, win: x.win, big: x.big }; if (po.bowl === mine) po.bowlWin = x.win; }
+  const po = S.po, cc = inCC(S); if (cc) po.cc = po.ccs.find(g => g.c === po.cc.c) || po.cc; const mine = postGame(S); if (mine && S.g) { const x = S.g; mine.s = mine.h === S.me ? [x.us, x.them] : [x.them, x.us]; if (!cc) x.win ? me(S).w++ : me(S).l++; crowd(S, x); after(S, false, x); S.last = { opp: x.opp, us: x.us, them: x.them, win: x.win, big: x.big }; if (po.bowl === mine) po.bowlWin = x.win; }
+  else if (!cc) { for (const p of S.roster) { if (p.inj) p.inj--; if (p.nick) p.nick--; } setMine(S); } // a week off heals
   S.g = null; if (cc) { if (!mine.s) mine.s = quick(S, mine.h, mine.a, true); recTick(S); return selectField(S); } recTick(S); S.meets = 2;
-  for (const g of po.slate || []) if (!g.s) g.s = quick(S, g.h, g.a, true);
+  if (mine && mine.s && po.bowl === mine) tally(S, mine); for (const g of po.slate || []) if (!g.s) { g.s = quick(S, g.h, g.a, true); tally(S, g); }
   if (po.other && po.other.r < po.other.n) advance(S, po.other); advance(S, po); if (po.r >= po.n) { while (po.other && po.other.r < po.other.n) advance(S, po.other); rank(S, 1); if (po.win === S.me) { S.tot.titles++; say(S, me(S).lv === 2 ? 'Minor champions!' : 'National champions!'); } const row = b => { const g = b && b.rounds[b.n - 1][0]; return g && (g.s[0] > g.s[1] ? [g.h, g.a, g.s[0], g.s[1]] : [g.a, g.h, g.s[1], g.s[0]]); }, m = row(po), o = row(po.other); S.ch.unshift({ y: S.year, big: me(S).lv === 2 ? o : m, fcs: me(S).lv === 2 ? m : o }); S.ch.length = Math.min(60, S.ch.length); review(S); }
 }
 // One line for the history list: how the season ended.
@@ -715,7 +726,7 @@ const proTeam = S => pick(S, realL(S) ? PROS : PROF);
 // Everything worth remembering about a player who leaves: stats by year, the level and skills they reached, and every award.
 const keepsake = (S, p, x) => ({ n: p.n, pos: p.pos, y: S.year, t: S.me, ovr: Math.floor(p.ovr), xl: xlOf(p), at: attrs(p).map(a => Math.floor(a.v)), yrs: (p.yrs || []).map(({ y, yr, rs, ovr, gp, st, xl }) => ({ y, yr, rs, ovr, gp, st, xl })), car: p.car, aw: p.aw || [], mvp: p.mvp || 0, lg: p.lg || null, early: p.yr < 4 ? 1 : 0, id: p.id, ...x });
 const findL = (S, id) => [...(S.hof || []), ...(S.out || []), ...S.legends].find(l => l.id === id);
-function fav(S, id) { S.hof = S.hof || []; const i = S.hof.findIndex(l => l.id === id); if (i >= 0) { S.hof.splice(i, 1); return 'Taken out of your Hall of Fame'; } const l = findL(S, id); if (!l) return ''; if (S.hof.length >= 60) return 'Your Hall of Fame is full'; S.hof.unshift(JSON.parse(JSON.stringify(l))); return `${l.n} is in your Hall of Fame`; }
+function fav(S, id) { S.hof = S.hof || []; const i = S.hof.findIndex(l => l.id === id); if (i >= 0) { const [o] = S.hof.splice(i, 1); if (!findL(S, id)) (S.out = S.out || []).push(o); return 'Taken out of your Hall of Fame'; } const l = findL(S, id); if (!l) return ''; if (S.hof.length >= 60) return 'Your Hall of Fame is full'; S.hof.unshift(JSON.parse(JSON.stringify(l))); return `${l.n} is in your Hall of Fame`; }
 const epi = (S, rd) => pick(S, rd === 1 ? ['Ten-year starter, two rings.', 'Rookie of the year, then five all-star seasons.', 'Franchise cornerstone.', 'Big contract, bad knee, great broadcaster.'] : ['Solid starter for seven seasons.', 'Special-teams captain, fan favourite.', 'Played for four clubs in nine years.', 'Came home to coach high school ball.']);
 function toJobs(S) { // reach = the most prestigious school that will call. It is always shown.
   runDraft(S); const f = S.hist[0].fired, reach = S.rep + (f ? -4 : 12); S.reach = reach; let c = S.teams.filter(t => t.id !== S.me && t.pres <= reach && (f || t.pres > me(S).pres - 4)).sort((a, b) => b.pres - a.pres);
@@ -723,7 +734,7 @@ function toJobs(S) { // reach = the most prestigious school that will call. It i
   S.invite = null; const t = me(S); if (!f && t.lv > 0 && S.tenure > 1 && t.w >= 9 && t.pres >= [0, 68, 58][t.lv]) { const c = S.confs.map((c, i) => i).filter(i => S.confs[i].l === t.lv - 1 && S.confs[i].k && S.teams.filter(x => x.conf === i).length < 20), av = i => { const m = S.teams.filter(x => x.conf === i); return m.reduce((a, x) => a + x.pres, 0) / m.length; }; if (c.length) S.invite = c.sort((a, b) => av(a) - av(b))[Math.min(c.length - 1, ri(S, 0, 2))]; }
 }
 function takeJob(S, id, bring) {
-  if (id !== S.me) { flag(S, 'job'); const b = P(S, bring); S.me = id; S.tenure = 0; S.sec = 60; S.fans = 40; { const n = clamp(Math.round((me(S).pres - 40) / 11), 1, 5); S.fac = { train: n, acad: n, stad: n }; } S.oc = S.dc = null; S.invite = null; mkRoster(S, me(S).pres, 0, 3); if (b) { b.mor = 85; b.why = ''; b.prom = 0; S.roster.push(b); } S.board = S.board.map(r => ({ ...r, st: 'lost' })); S.fund = Math.min(capOf(S), 2 * (22 + Math.round(me(S).pres / 8))); S.led = { start: S.fund }; S.inv = {}; say(S, `You take over at ${me(S).n}.`); }
+  if (id !== S.me) { flag(S, 'job'); const b = P(S, bring); S.me = id; S.tenure = 0; S.sec = 60; S.fans = 40; { const n = clamp(Math.round((me(S).pres - 40) / 11), 1, 5); S.fac = { train: n, acad: n, stad: n }; } S.oc = S.dc = null; S.invite = null; S.pin = b ? [b] : []; mkRoster(S, me(S).pres, 0, 3); if (b) { b.mor = 85; b.why = ''; b.prom = 0; S.roster.push(b); } S.board = S.board.map(r => ({ ...r, st: 'lost' })); S.fund = Math.min(capOf(S), 2 * (22 + Math.round(me(S).pres / 8))); S.led = { start: S.fund }; S.inv = {}; say(S, `You take over at ${me(S).n}.`); }
   mkPortal(S);
 }
 function joinConf(S, c) { const t = me(S); t.conf = c; t.lv = S.confs[c].l; t.rv = -1; t.base = Math.max(t.base, t.pres - 6); S.invite = null; say(S, `${t.n} joins the ${S.confs[c].n}.`); }
@@ -776,10 +787,10 @@ const facCost = lv => lv < 10 ? lv + 2 : 0;
 function build(S, k) { const c = facCost(S.fac[k]); if (S.fac[k] >= 10) return 'Fully built'; if (S.cc < c) return 'Not enough credits'; S.cc -= c; S.fac[k]++; return ''; }
 const hireCost = lv => [0, 5, 10, 16][lv];
 function hire(S, side, k, lv) { const c = hireCost(lv); if (S.cc < c) return 'Not enough credits'; S.cc -= c; S[side] = { k, lv, yrs: 3 }; flag(S, side); if (lv > 2) flag(S, side + '5'); setMine(S); return ''; }
-function cut(S, id) { if (S.phase !== 'pre') return 'Roster moves happen before week 1'; flag(S, 'cut'); S.roster = S.roster.filter(p => p.id !== id); setMine(S); return ''; }
+function cut(S, id) { if (S.phase !== 'pre') return 'Roster moves happen before week 1'; flag(S, 'cut'); S.roster = S.roster.filter(p => p.id !== id); S.tut = (S.tut || []).filter(x => x !== id); setMine(S); return ''; }
 
 // 10 credits buys a donor event worth $20k for the scholarship fund.
-function donate(S) { if (S.cc < 10) return 'Not enough credits'; if (S.fund >= capOf(S)) return 'The fund is full'; S.cc -= 10; earn(S, 'donor', Math.min(20, capOf(S) - S.fund)); return ''; }
+function donate(S) { if (S.cc < 10) return 'Not enough credits'; if (S.fund > capOf(S) - 20) return 'The fund needs room for $20K'; S.cc -= 10; earn(S, 'donor', 20); return ''; }
 // Careers from the first version: keep the coach, roster, money and history, and restart the season in the new format.
 function upgrade(S) {
   const pre5 = !S.inv; if (pre5) { S.inv = {}; S.on = {}; S.decl = []; S.led = { start: S.fund }; for (const h of S.hist) h.dr = 1; }
@@ -824,6 +835,6 @@ function demo(pk, key) {
   if (key === 'portal') { S.roster.slice(0, 5).filter((_, i) => i % 2 === 0).forEach(p => { p.mor = 30; p.tr = ''; p.rs = 0; }); mkPortal(S); }
   if (key === 'invite') S.invite = S.confs.findIndex(c => c.l === 1 && c.k); S.dif = 'ext'; return S;
 }
-const API = { heis, heisWeek, hzName, book2, careerOf, flag, settle, subOf, wearOf, weeks, mkRoster, CONFS, LV, brand, parse, PACK, pull, blocked, byConf, postName, inCC, donate, upgrade, DIF, dif, regoal, fx, outlook, stakes, demo, DEMO, POS, NEED, CAP, WEEKS, BYE, GPA_MIN, GPA_BACK, POSS, YEARS, COST, WANTS, TRAITS, OCS, DCS, FAC, LOOKS, mkTeams, newCareer, me, rate, P, starters, isStarter, units, setMine, capOf, setSlate, myGame, rank, rankOf, target, hoursOf, fit, reserved, spots, spotsNow, recruit, raiseCap, CAPUP, CAPSTEP, DRAFTK, payPc, findL, fav, EV, PROS, bestMove, targets, canRec, autoRec, homeWk, capP, STEP, xpNeed, xlOf, room, boost, boostAll, bestUp, upsOf, fanPay, teamGpa, tutorsOf, gpaDelta, risk, tutor, redshirt, canRs, answer, evText, handOpts, call, defend, autoCall, simGame, fgP, kickoff, finishWeek, postGame, attrs, ATT, soft, kickOf, postKick, finishPost, kickRet, retOpts, returner, signDay, recTick, bigGame, teamStats, pickPc, classRank, classPts, meet, meetPc, watch, postWhere, canPick, openBowls, pickBowl, rn, CITY, BOWLS, mkBowls, tie, realL, toJobs, takeJob, joinConf, keep, vow, vowPc, bid, bids, bidPc, portalVisit, portalDay, KIND, INV, invest, invOk, runDraft, declare, talkPc, stayCost, rdOf, rsOk, RSMAX, pipeOf, gem, nilOf, flipPc, nextYear, facCost, build, hireCost, hire, cut, clamp };
+const API = { heis, heisWeek, hzName, book2, careerOf, flag, settle, subOf, wearOf, weeks, mkRoster, CONFS, LV, brand, parse, PACK, pull, blocked, byConf, postName, inCC, donate, upgrade, DIF, dif, regoal, fx, outlook, stakes, demo, DEMO, POS, NEED, CAP, WEEKS, BYE, GPA_MIN, GPA_BACK, POSS, YEARS, COST, WANTS, TRAITS, OCS, DCS, FAC, LOOKS, mkTeams, newCareer, me, rate, P, starters, isStarter, units, setMine, capOf, setSlate, myGame, rank, rankOf, target, hoursOf, fit, reserved, spots, spotsNow, recruit, raiseCap, CAPUP, CAPSTEP, DRAFTK, payPc, findL, fav, EV, PROS, bestMove, targets, canRec, autoRec, homeWk, capP, STEP, xpNeed, xlOf, room, boost, boostAll, bestUp, upsOf, fanPay, teamGpa, tutorsOf, gpaDelta, risk, tutor, redshirt, canRs, answer, evText, handOpts, call, runoff, outs, defend, autoCall, simGame, fgP, kickoff, finishWeek, postGame, attrs, ATT, soft, kickOf, postKick, finishPost, kickRet, retOpts, returner, signDay, recTick, bigGame, teamStats, pickPc, classRank, classPts, meet, meetPc, watch, postWhere, canPick, openBowls, pickBowl, rn, CITY, BOWLS, mkBowls, tie, realL, toJobs, takeJob, joinConf, keep, vow, vowPc, bid, bids, bidPc, portalVisit, portalDay, KIND, INV, invest, invOk, runDraft, declare, talkPc, stayCost, rdOf, rsOk, RSMAX, pipeOf, gem, nilOf, flipPc, nextYear, facCost, build, hireCost, hire, cut, clamp };
 if (typeof module !== 'undefined') module.exports = API; else root.E = API;
 })(typeof self !== 'undefined' ? self : this);
