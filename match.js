@@ -3,8 +3,8 @@
 'use strict';
 const cv = document.getElementById('cv'), g = cv.getContext('2d'), ui = document.getElementById('mui'), H = 216, PX = 8, PY = 3.8, FT = 52, RATE = .86;
 let S, done, W = 384, P = null, mode = '', cam = 25, kit, okit, strip, raf = 0, last = 0, acc = 0, clock = 0, type = 'reg', pull = null, tap = null, run = null, msg = '', wait = 0, next = null, view, kick = null, fly = null, set = 0, aud = 1, paused = false, tk = 0, thrown = 0, grass = null, IN = { l: 8, r: 8, t: 0, b: 0, tx: 8, rx: 8 }, back = null, show = null;
-// dir: 1 drives to the right, -1 to the left. Sides switch at half time, as in the original.
-let dir = 1; const facing = () => { const G = S.g; return (G.q > 2 && !G.ot ? -1 : 1) * (G.dir || 1); };
+// dir: 1 drives to the right, -1 to the left. You always drive right to left.
+let dir = -1; const facing = () => -1;
 const X = x => { const p = (x - cam) * PX + W * .27; return Math.round(dir > 0 ? p : W - p); }, Y = y => Math.round(FT + y * PY), T = id => S.teams[id], ab = t => / A&M$/.test(t.n) ? t.n.split(' ').length > 2 ? t.n.split(' ').slice(0, 1)[0].slice(0, 2).toUpperCase() + 'A' : t.n[0].toUpperCase() + 'AM' : t.n.replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).map((w, i, a) => a.length > 1 ? (i < 2 ? w.slice(0, i ? 1 : 2) : '') : w.slice(0, 3)).join('').toUpperCase(), sfx = k => window.Sfx && Sfx.play(k), ord = n => ['', '1st', '2nd', '3rd', '4th'][n];
 const B = (a, t, c = '') => `<button type="button" data-m="${a}" class="${c}">${t}</button>`;
 function size() { const st = cv.parentElement, w = st.clientWidth; if (!w) return; W = Math.round(w * H / 360); cv.width = W; cv.height = H; grass = null; if (window.UI) IN = UI.inset(H / 360); }
