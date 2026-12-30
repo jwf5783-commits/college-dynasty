@@ -1,50 +1,49 @@
 // All pixel art, drawn from text maps. Art.man(ctx, frame, x, y, kit, flip) and Art.face(player, bg).
 (function () {
 'use strict';
-// Players stand 17 pixels tall and 16 wide, facing right, with a slim body and long strides. Letters: H helmet, T stripe, K black, S skin, M face mask, J jersey, P pants, C socks, B ball.
-const HD = ['......HHHH......', '.....HHTHHH.....', '.....HHHKSS.....', '.....HHHSMM.....'];
-const BODY = {
-  run: ['......JJSM......', '.....JJJJ.......', '.....JJJJJ......', '.....JSSJJ......', '.....JJSSS......', '.....JJJJ.......'],
-  run2: ['......JJSM......', '.....JJJJ.......', '....SJJJJ.......', '...SSJJJJ.......', '...S.JJJJ.......', '.....JJJJ.......'],
-  ball: ['......JJSM......', '.....JJJJ.......', '.....JJJJBB.....', '.....JSJBBBB....', '.....JSSSBB.....', '.....JJJJ.......'],
-  up: ['......JJJSS.....', '.....JJJJS......', '.....JJJJ.......', '.....JJJJ.......', '.....JJJJ.......', '.....JJJJ.......'],
-  aim: ['...SSJJJSM......', '....SJJJJSS.....', '.....JJJJJSS....', '.....JJJJ.......', '.....JJJJ.......', '.....JJJJ.......'],
-  thr: ['......JJSMSS....', '.....JJJJSSSS...', '.....JJJJ.......', '....SJJJJ.......', '....SJJJJ.......', '.....JJJJ.......'],
-  ready: ['....JJJJSM......', '...JJJJJJ.......', '...JJJJSSS......', '...JJJJJSS......', '...JJJJJ........']
-};
-const LEG = {
-  a: ['.....PPPPP......', '....PPPPPPP.....', '..SPP....PSS....', '.CC.......CC....', 'KC........CC....', 'K.........KKK...'],
-  b: ['.....PPPP.......', '....PPPPPP......', 'KCCSPP..PSS.....', 'K........CC.....', '.........CC.....', '.........KKK....'],
-  c: ['.....PPPP.......', '.....PPPP.......', '...SPPPP........', '.KCC..SS........', '.K....CC........', '......KKK.......'],
-  d: ['.....PPPPP......', '.....PPPPPP.....', '....SS...SS.....', '....CC..CC......', '...CC...KK......', '...KKK..........'],
-  s: ['.....PPPP.......', '.....PPPPP......', '.....PP.PP......', '.....SS.SS......', '.....CC.CC......', '.....KKKKKK.....'],
-  w: ['....PPPPP.......', '...PPPPPPP......', '..PPP..PPP......', '..SS....SS......', '.CC......CC.....', '.KK......KKK....'],
-  r: ['...PPPPPP.......', '..PPPPPPP.......', '..PPP..PP.......', '..SS...SS.......', '..CC...CC.......', '..CC...CC.......', '..KKK..KKK......']
-};
-const F = {}, mk = (n, body, leg) => { F[n] = HD.concat(BODY[body], LEG[leg]); };
-for (const [i, l] of ['a', 'b', 'c', 'd'].entries()) { mk('r' + i, i % 3 ? 'run2' : 'run', l); mk('b' + i, 'ball', l); }
-mk('st', 'run', 's'); mk('hold', 'ball', 's'); mk('rdy', 'ready', 'r'); mk('juke', 'ball', 'w'); mk('aim', 'aim', 'w'); mk('thr', 'thr', 'b'); mk('cat', 'up', 'd'); mk('catch', 'up', 's'); mk('cheer', 'up', 's'); mk('hop', 'up', 'c');
-F.aim[2] = '..BB.HHHKSS.....'; F.aim[3] = '..BBSHHHSMM.....'; for (const k of ['cat', 'catch']) { F[k][1] = '.....HHTHHH.SS..'; F[k][2] = '.....HHHKSSSS...'; F[k][3] = '.....HHHSMSS....'; }
-for (const k of ['cheer', 'hop']) { F[k][0] = '...S..HHHH..S...'; F[k][1] = '...S.HHTHHH.S...'; F[k][2] = '...S.HHHKSS.S...'; F[k][3] = '...SSHHHSMMSS...'; F[k][4] = '....SJJJJJS.....'; F[k][5] = '.....JJJJJ......'; }
-F.rdy2 = ['................'].concat(F.rdy.slice(0, 8), F.rdy.slice(9)); F.st2 = ['................'].concat(F.st.slice(0, 8), F.st.slice(9));
-// Blocking: hands on the other man, feet driving.
-const PUSH = ['.......HHHH.....', '......HHTHHH....', '......HHHKSS....', '......HHHSMM....', '.....JJJJSM.....', '....JJJJSSSSS...', '....JJJJJSSS....', '....JJJJJ.......', '....JJJJ........']; F.blk = PUSH.concat(['...PPPPP........', '...PPPPPP.......', '..PPP.PPP.......', '..SS...SS.......', '.CC....CC.......', '.CC....CC.......', '.KKK...KKK......']); F.blk2 = PUSH.concat(['...PPPPP........', '...PPPPP........', '...PPPPP........', '....SSSS........', '...CC.CC........', '...CC.CC........', '...KKKKKK.......']);
-// Three-point stance: flat back, one hand down.
-F.set = ['..........HHH...', '..JJJJJJJHHTHH..', '.JJJJJJJJHHKSS..', '.PJJJJJJJHHSMM..', '.PPJJJJJJ.MM....', '.PPPJJJSS.......', '.PPPP..SS.......', '..PP...SS.......', '..SS...SS.......', '..CC....S.......', '..CC....S.......', '..KKK...S.......'];
-F.fall = ['..........HHH...', '.........HHTHH..', '.......JJHHKSS..', '......JJJJHSM...', '.....JJJJJSS....', '....JJJJJ.SS....', '..PPPPJJ........', '.SPPPP..........', 'CCS.PPP.........', 'KK...SCC........', '......KK........'];
-F.lie = ['............HH....', 'KCC..PPJJJJHHTH...', 'KCCSPPPJJJJHHKS...', '.KCCSPPJJSSJSMM...', '.......SS.SSS.....']; F.lieb = F.lie.slice(0, 4).concat('.......SS.SSSBB...');
-F.tkl = ['...........HHH....', 'KCC..PPJJJJHHTH...', '.KCCPPPJJJJHHKSS..', '...CCPPPJJJSHSMM..', '........JJ.SSSSS..']; F.dive = ['...........HHH....', 'KCC..PPJJJJHHTH...', '.KCCPPPJJJJHHKSS..', '...CCPPPJJJSHSBB..', '........JJ.SSSBBB.'];
+// Players stand 16 pixels tall and about 5 wide, facing right, so a running man is mostly legs. Letters: H helmet, T stripe, K shoes, S skin, M face mask, J jersey, P pants, D the stripe down the pants, C socks, B ball.
+// r0-r2 is the sprint: shin tucked up behind, long stride, back foot kicked up. b0-b2 the same with the ball.
+const F = {
+  r0: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|.....JJSM.......|.....JJJJ.......|.....JSJJ.......|.....JSSJ.......|.....JJSS.......|.....PDPP.......|.....PDPP.......|..CCSPPPP.......|.KCC...SS.......|.K.....CC.......|.......CC.......|.......KKK......',
+  b0: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|.....JJSM.......|.....JJJBB......|.....JSJBBB.....|.....JSSSBB.....|.....JJJJ.......|.....PDPP.......|.....PDPP.......|..CCSPPPP.......|.KCC...SS.......|.K.....CC.......|.......CC.......|.......KKK......',
+  r1: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|.....JJSM.......|.....JJJJS......|....SJJJJS......|...SSJJJ........|...S.JJJ........|.....PDPP.......|.....PDPPP......|....PPD.PPS.....|...SPP...CC.....|..CCS....CC.....|.KCC.....CC.....|.KK......KKK....',
+  b1: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|.....JJSM.......|.....JJJBB......|.....JSJBBB.....|.....JSSSBB.....|.....JJJJ.......|.....PDPP.......|.....PDPPP......|....PPD.PPS.....|...SPP...CC.....|..CCS....CC.....|.KCC.....CC.....|.KK......KKK....',
+  r2: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|.....JJSM.......|.....JJJJ.......|.....JSJJ.......|.....JSSJ.......|.....JJSS.......|.....PDPP.......|.....PDPPP......|.CCSPPP.PPS.....|KCCS.....CC.....|K........CC.....|.........CC.....|.........KKK....',
+  b2: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|.....JJSM.......|.....JJJBB......|.....JSJBBB.....|.....JSSSBB.....|.....JJJJ.......|.....PDPP.......|.....PDPPP......|.CCSPPP.PPS.....|KCCS.....CC.....|K........CC.....|.........CC.....|.........KKK....',
+  st: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|.....JJSM.......|....JJJJJ.......|....JSJJJ.......|....JSSJJ.......|....JJSJJ.......|.....PDPP.......|.....PDPP.......|.....PP.PP......|.....SS.SS......|.....CC.CC......|.....CC.CC......|.....KKKKKK.....',
+  hold: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|.....JJSM.......|....JJJBB.......|....JJSBBB......|....SSSSBB......|.....JJJB.......|.....PDPP.......|.....PDPP.......|.....PP.PP......|.....SS.SS......|.....CC.CC......|.....CC.CC......|.....KKKKKK.....',
+  juke: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|.....JJSM.......|.....JJJBB......|.....JSJBBB.....|.....JSSSBB.....|.....JJJJ.......|.....PDPP.......|....PPDPPP......|...PPP..PPP.....|...SS....SS.....|..CC.....CC.....|..CC.....CC.....|..KKK....KKK....',
+  sg: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|....JJJSM.......|....JJJJJ.......|....JSJJJ.......|.....SSJJ.......|.....JSSSS......|.....PDPP.......|....PPDPPP......|...PPP..PPP.....|...SS....SS.....|..CC.....CC.....|..CC.....CC.....|..KKK....KKK....',
+  thr: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|.....JJSMSS.....|.....JJJSSSS....|....SJJJJ.......|....SJJJJ.......|.....JJJJ.......|.....PDPP.......|.....PDPPP......|....PPD.PPS.....|...SPP...CC.....|..CCS....CC.....|.KCC.....CC.....|.KK......KKK....',
+  give: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|.....JJSM.......|.....JJJJ.......|.....JSSSSBB....|.....JJJSBBB....|.....JJJJBB.....|.....PDPP.......|....PPDPPP......|...PPP..PPP.....|...SS....SS.....|..CC.....CC.....|..CC.....CC.....|..KKK....KKK....',
+  aim: '......HHH.......|.BB..HTHHH......|.BBB.HHSS.......|..SS.HHSSM......|...SSJJSM.......|....SJJJJSSSS...|.....JJJJ.......|.....JJJJ.......|.....JJJJ.......|.....PDPP.......|....PPDPPP......|...PPP..PPP.....|...SS....SS.....|..CC.....CC.....|..CC.....CC.....|..KKK....KKK....',
+  rdy: '.......HHH......|......HTHHH.....|......HHSS......|......HHSSM.....|.....JJJSM......|....JJJJJ.......|....JJSSJ.......|....JJSSJ.......|....JJJSSS......|....PDPPSS......|....PDPPP.......|....PD.PPP......|....SS..SS......|....CC..CC......|....CC..CC......|....KKK.KKK.....',
+  cat: '......HHH.......|.....HTHHH.SS...|.....HHSS.SS....|.....HHSSSS.....|.....JJSSS......|.....JJJSS......|.....JJJJ.......|.....JJJJ.......|.....JJJJ.......|.....PDPP.......|.....PDPPP......|....PPD.PPS.....|...SPP...CC.....|..CCS....CC.....|.KCC.....CC.....|.KK......KKK....',
+  catch: '......HHH.......|.....HTHHH.SS...|.....HHSS.SS....|.....HHSSSS.....|.....JJSSS......|.....JJJSS......|.....JJJJ.......|.....JJJJ.......|.....JJJJ.......|.....PDPP.......|.....PDPP.......|.....PP.PP......|.....SS.SS......|.....CC.CC......|.....CC.CC......|.....KKKKKK.....',
+  cheer: '...S..HHH..S....|...S.HTHHH.S....|...S.HHSS..S....|...SSHHSSMSS....|....SJJSJS......|.....JJJJ.......|.....JJJJ.......|.....JJJJ.......|.....JJJJ.......|.....PDPP.......|.....PDPP.......|.....PP.PP......|.....SS.SS......|.....CC.CC......|.....CC.CC......|.....KKKKKK.....',
+  hop: '...S..HHH..S....|...S.HTHHH.S....|...S.HHSS..S....|...SSHHSSMSS....|....SJJSJS......|.....JJJJ.......|.....JJJJ.......|.....JJJJ.......|.....JJJJ.......|.....PDPP.......|.....PDPP.......|..CCSPPPP.......|.KCC...SS.......|.K.....CC.......|.......CC.......|.......KKK......',
+  blk: '.......HHH......|......HTHHH.....|......HHSS......|.....JHHSSM.....|....JJJJMSS.....|....JJJSSSSS....|....JJJJSS......|....JJJJ........|....PDPP........|....PDPPP.......|...PPDPPP.......|..PPP..PP.......|..SS...SS.......|.CC....CC.......|.CC....CC.......|.KK....KKK......',
+  blk2: '.......HHH......|......HTHHH.....|......HHSS......|.....JHHSSM.....|....JJJJMSS.....|....JJJSSSSS....|....JJJJSS......|....JJJJ........|....PDPP........|...PPDPPP.......|..PPPDPPPP......|..PP....PP......|..SS....SS......|..CC....CC......|..KKK...KKK.....',
+  set: '.........HHH....|...JJJJJHTHHH...|..PJJJJJHHSS....|..PDJJJJHHSSM...|..PDPJJJJ.M.....|..PDPJJSS.......|..SS..SS........|..SC...SS.......|..CC....SS......|..CC.....S......|..KKK....S......',
+  dv: '..........HHH...|.........HTHHH..|.......JJHHSS...|......JJJHSSMS..|....JJJJJSSSSS..|..PPDJJ.........|KCSPP...........|KC..............',
+  tkl: '..K......HHH....|..KC....HTHHH...|...CSPPJHHSSMSS.|KCCSPDPJJJSSSSS.|K....PPJJJ......',
+  drg: '......HHH.......|.....HTHHH......|.....HHSS.......|.....HHSSM......|.....JJSM.......|....JJJBB.......|....JSSBBB......|....JJSSB.......|....PDPP........|....PDPPP.......|.....PPPP.......|......SCC.......|.....CC.KK......|.....KKK........',
+  lie: '..........HHH...|..K.PPJJJHTHHH..|KCCPDPJJJHHSS...|KCCSPPJSSSSSM...|......JJ.S......',
+  lieb: '..........HHH...|..K.PPJJJHTHHH..|KCCPDPJJJHHSS...|KCCSPPJSSBBSM...|......JJ.BB.....',
+  dive: '..........HHH...|..KC...JJHTHHH..|.KCCPPJJJHHSSM..|...CPDPJJSSSBB..|.....PP..SSBBB..',
+  kneel: '........HHH.....|.......HTHHH....|.......HHSS.....|......JHHSSM....|.....JJJJSM.....|....JJJJJSS.....|....JJJJ.SS.....|...PDPPP..S.....|...PDPSS..S.....|.KCCSS....S.....'
+}; for (const k in F) F[k] = F[k].split('|');
 const SK = ['#f0b98a', '#c98a5a', '#8a5432', '#5f3a24'], HR = ['#2a1a10', '#111111', '#6b3f1c', '#c89a3c', '#a5522a'];
 const cache = new Map();
 function sheet(fr, kit, glow) {
-  const key = fr + kit.h + kit.t + kit.j + kit.p + kit.s + (glow || ''); let c = cache.get(key); if (c) return c; const m = F[fr], w = m[0].length + 2; c = document.createElement('canvas'); c.width = w * 2; c.height = m.length + 2; const g = c.getContext('2d'), pal = { H: kit.h, T: kit.t, J: kit.j, P: kit.p, C: kit.c || '#f1f1f1', S: SK[kit.s], M: '#b9bec4', K: '#141414', B: '#7a4020' };
+  const key = fr + kit.h + kit.t + kit.j + kit.p + kit.s + kit.d + (glow || ''); let c = cache.get(key); if (c) return c; const m = F[fr], w = m[0].length + 2; c = document.createElement('canvas'); c.width = w * 2; c.height = m.length + 2; const g = c.getContext('2d'), pal = { H: kit.h, T: kit.t, J: kit.j, P: kit.p, C: kit.c || '#f1f1f1', D: kit.d || '#141414', S: SK[kit.s], M: '#b9bec4', K: '#141414', B: '#5e2611' };
   const at = (x, y) => m[y] && m[y][x] && m[y][x] !== '.', dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1); g.fillRect(2 * w - 2 - x, y + 1, 1, 1); };
   if (glow) for (let y = -1; y <= m.length; y++) for (let x = -1; x < w - 1; x++) if (!at(x, y) && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) dot(x, y, glow);
   m.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const k = pal[r[x]]; if (!k) continue; dot(x, y, k); if ('JP'.includes(r[x]) && !at(x - 1, y)) dot(x, y, '#00000030'); } }); if (cache.size > 900) cache.clear(); cache.set(key, c); return c;
 }
 // One sprite pixel is one pixel of whatever g is scaled to. x, y is the spot between the feet.
-function man(g, fr, x, y, kit, flip, glow) { const c = sheet(fr, kit, glow), w = c.width / 2, h = c.height; x = Math.round(x - w / 2); y = Math.round(y); const lo = F[fr].length < 8 ? 3 : 4; g.fillStyle = '#0000002e'; g.fillRect(x + lo, y - 1, w - lo * 2, 2); g.fillRect(x + lo + 1, y + 1, w - lo * 2 - 2, 1); g.drawImage(c, flip ? w : 0, 0, w, h, x, y - h + 1, w, h); }
-const kitOf = (t, home) => { const lum = h => parseInt(h.substr(1, 2), 16) * .3 + parseInt(h.substr(3, 2), 16) * .59 + parseInt(h.substr(5, 2), 16) * .11; return home ? { h: t.a, t: t.b, j: t.a, p: lum(t.b) > 90 ? t.b : '#e8e8e8', c: '#f1f1f1', s: 0 } : { h: lum(t.a) > 215 ? t.b : t.a, t: '#ffffff', j: '#f4f4f4', p: '#f4f4f4', c: t.a, s: 0 }; };
+function man(g, fr, x, y, kit, flip, glow) { const c = sheet(fr, kit, glow), w = c.width / 2, h = c.height; x = Math.round(x - w / 2); y = Math.round(y); const lo = F[fr].length < 9 ? 2 : 4; g.fillStyle = '#0000002e'; g.fillRect(x + lo, y - 1, w - lo * 2, 2); g.fillRect(x + lo + 1, y + 1, w - lo * 2 - 2, 1); g.drawImage(c, flip ? w : 0, 0, w, h, x, y - h + 1, w, h); }
+const kitOf = (t, home) => { const lum = h => parseInt(h.substr(1, 2), 16) * .3 + parseInt(h.substr(3, 2), 16) * .59 + parseInt(h.substr(5, 2), 16) * .11; return home ? { h: t.a, t: t.b, j: t.a, p: lum(t.b) > 90 ? t.b : '#e8e8e8', c: '#f1f1f1', d: lum(t.a) < 60 ? '#5a6070' : t.a, s: 0 } : { h: lum(t.a) > 215 ? t.b : t.a, t: '#ffffff', j: '#f4f4f4', p: '#f4f4f4', c: t.a, d: t.a, s: 0 }; };
 
 // Sideline: crowd, cheerleaders, band, cameras, coaches. One long strip that scrolls with the field.
 function strip(a, b, w, z = 1) { // the stands and the sideline, painted once at the same pixel size as the players

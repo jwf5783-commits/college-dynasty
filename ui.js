@@ -18,7 +18,7 @@ function fit() {
 const inset = z => { const l = IN.l * z, r = IN.r * z; return { l, r, t: IN.t * z, b: IN.b * z, tx: Math.round(Math.max(8, rot ? l + 3 : Math.min(l, 16))), rx: Math.round(Math.max(8, rot ? r : Math.min(r, 16))) }; };
 const toStage = e => { const r = stage.getBoundingClientRect(); return rot ? { x: (e.clientY - r.top) / k, y: (r.right - e.clientX) / k } : { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
 // A preview career is never saved.
-const VER = 9; let quiet = 0;
+const VER = 10; let quiet = 0;
 const save = () => S && !S.demo && put(KEY(slot), JSON.stringify(S));
 // After a long break the app opens on the list of saves. After a short one you are right back where you were.
 const AWAY = 30 * 60e3, SEEN = 'saturday-dynasty-seen', mark = () => quiet || put(SEEN, Date.now()), longGone = () => !(Date.now() - (+get(SEEN) || 0) < AWAY);
