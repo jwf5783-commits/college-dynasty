@@ -7,7 +7,7 @@ const WIDE = 36, DT = 1 / 60;
 const RT = { go: [[45, 1]], slant: [[3, 0], [18, 13]], hitch: [[7, 0], [5.6, .5]], out: [[7, 0], [8, -5]], post: [[12, 0], [42, 14]], corner: [[12, 2], [32, -4]], dig: [[11, 0], [12.5, 24]], cross: [[4, 1], [8, 26]], seam: [[45, 2]], flat: [[1.5, -9]], swing: [[3, -10], [12, -11]], stop: [[5, 1], [4.6, 1]], leak: [[3, 0], [9, 3]] };
 const SETS = { short: [['Slants', 'slant', 'slant', 'flat', 'leak'], ['Hitches', 'hitch', 'hitch', 'seam', 'swing'], ['Mesh', 'cross', 'out', 'cross', 'swing'], ['Stick', 'slant', 'out', 'stop', 'swing']], deep: [['Four verts', 'go', 'go', 'seam', 'leak'], ['Post dig', 'post', 'dig', 'flat', 'swing'], ['Smash', 'corner', 'hitch', 'seam', 'leak'], ['Post corner', 'post', 'corner', 'cross', 'leak']], run: [['Inside', 'slant', 'go', 'stop', ''], ['Outside', 'go', 'go', 'stop', '']] };
 SETS.pass = SETS.short.concat(SETS.deep);
-const TYPES = { reg: { v: 26, base: .1, pk: 1.6, pd: .1, range: 1, err: 1 }, bul: { v: 40, base: .05, pk: 1.1, pd: .02, range: .72, err: .8 }, sky: { v: 40, base: .7, pk: 6.5, pd: .11, range: .96, err: 1.3 } };
+const TYPES = { reg: { v: 26, base: .1, pk: 1.6, pd: .1, range: 1, err: 1 }, bul: { v: 40, base: .05, pk: 1.1, pd: .02, range: .75, err: .8 }, sky: { v: 40, base: .7, pk: 6.5, pd: .11, range: 1, err: 1.3 } };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), hyp = Math.hypot;
 
 // o: {los, togo, call, set, show, real, qb, rb, wr1, wr2, te, ol, rush, cover, lvl, slow, rnd}
@@ -26,7 +26,8 @@ function create(o) {
   if (o.real === 'box' && !ex && R() < .7) { const b = D[7]; b.role = 'bl'; b.free = 1.2 + R() * .8; }
   P.lane = run ? (set[0] === 'Inside' ? 18 + (R() - .5) * 5 : R() < .5 ? 7.5 : 28.5) : 0; return P;
 }
-const maxRange = P => 30 + ((P.o.arm || P.o.qb) - 50) * .5, BUL = 30;
+// 40 yards is the longest throw there is, and only a maxed-out star arm gets there. An average arm throws about 30.
+const maxRange = P => clamp(40 - (98 - (P.o.arm || P.o.qb)) * .37, 16, 40), BUL = 30;
 // How far each throw can go. Nobody throws a bullet more than 30 yards.
 const rangeOf = (P, type) => type === 'bul' ? Math.min(BUL, maxRange(P) * TYPES.bul.range) : maxRange(P) * TYPES[type].range;
 function spec(P, type, dist) { const k = TYPES[type]; return { T: k.base + dist / k.v, pk: k.pk + dist * k.pd }; }
@@ -61,14 +62,14 @@ function carrier(P) {
 }
 // A kickoff coming to you. o: {ret, block, cover, lvl, rnd}. Same field, your own goal line is x = 0.
 function kickReturn(o) {
-  const R = o.rnd || Math.random, sp = v => 5.7 + (v - 50) * .032, x = 1 + R() * 8, y = 11 + R() * 14, D = [], A = [];
+  const R = o.rnd || Math.random, sp = v => 5.7 + (v - 50) * .032, kx = R(), x = kx < .22 ? -8 + R() * 8 : kx < .78 ? R() * 12 : 12 + R() * 11, y = 8 + R() * 20, D = [], A = [];
   for (let i = 0; i < 10; i++) D.push({ role: 'cov', x: 64.4, y: 1.8 + i * 3.6, ln: 1.8 + i * 3.6, sp: sp(o.cover) - .05 + o.lvl * .03 + (R() - .5) * .9, vx: 0, vy: 0, stun: 0, w: R() * .5 }); D.push({ role: 'kick', x: 67, y: 18, ln: 18, sp: 4.6, vx: 0, vy: 0, stun: 0, w: 0 });
   for (const [ax, back, ys] of [[52, 31, [5, 11.5, 18, 24.5, 31]], [43, 23, [9, 18, 27]], [32, 15, [13, 23]]]) for (const q of ys) A.push({ x: ax, y: q, to: back, ty: 18 + (q - 18) * .62, sp: sp(o.block) + .1, vx: 0, vy: 0, on: null });
-  return { kind: 'ret', o: { call: 'run', cover: o.cover, block: o.block, lvl: o.lvl }, t: 0, set: 'Kickoff', phase: 'air', los: 0, lane: y, D, A, rec: [], ol: [], x0: x, ret: { k: 'ret', x: x - 1.5, y: y + (R() - .5) * 3, v: o.pow || o.ret, sp: sp(o.ret) + .25, vx: 0, vy: 0 }, ball: { x0: 65, y0: 18, x1: x, y1: y, x: 65, y: 18, z: 0, t: -.7, T: 2, pk: 8, type: 'kick' }, car: null, out: null, jt: 0, cool: 0, imm: 0, dive: 0, R };
+  return { kind: 'ret', o: { call: 'run', cover: o.cover, block: o.block, lvl: o.lvl }, t: 0, set: 'Kickoff', phase: 'air', los: 0, lane: y, D, A, rec: [], ol: [], x0: x, ret: { k: 'ret', x: x - 1.5, y: y + (R() - .5) * 3, v: o.pow || o.ret, sp: sp(o.ret) + .25, vx: 0, vy: 0 }, ball: { x0: 65, y0: 18, x1: x, y1: y, x: 65, y: 18, z: 0, t: -.7, T: 2.35 + (65 - x) / 200, pk: 13, type: 'kick' }, car: null, out: null, jt: 0, cool: 0, imm: 0, dive: 0, R };
 }
 function stepReturn(P) {
   const { D, A, R, ret, o } = P; P.t += DT; P.cool -= DT; P.imm -= DT; const b = P.ball, c = P.car;
-  if (b) { b.t += DT; if (b.t < 0) return; const k = Math.min(1, b.t / b.T); b.x = b.x0 + (b.x1 - b.x0) * k; b.y = b.y0 + (b.y1 - b.y0) * k; b.z = k * 1.2 + b.pk * 4 * k * (1 - k); move(P, ret, b.x1 - ret.x, b.y1 - ret.y, 4, 8); if (k >= 1) { P.ball = null; ret.x = b.x1; ret.y = b.y1; ret.vx = 0; carry(P, ret, .3); return; } }
+  if (b) { b.t += DT; if (b.t < 0) return; const k = Math.min(1, b.t / b.T); b.x = b.x0 + (b.x1 - b.x0) * k; b.y = b.y0 + (b.y1 - b.y0) * k; b.z = k * 1.2 + b.pk * 4 * k * (1 - k); move(P, ret, b.x1 - ret.x, b.y1 - ret.y, 4, 8); if (k >= 1) { P.ball = null; ret.x = b.x1; ret.y = b.y1; ret.vx = 0; carry(P, ret, .3); if (b.x1 < -5) finish(P, 'run', { y: 0, tb: 1, who: 'ret' }); return; } }
   if (c && carrier(P)) return;
   for (const a of A) { // drop back into a wall, then pick up the nearest tackler
     if (a.on) { const d = a.on; if (P.t > d.hold || d.x < (c ? c.x - 1.5 : 0)) { d.by = null; d.shed = P.t + 1.1; a.on = null; } else { a.vx = d.vx; a.vy = d.vy; a.x = d.x - .8; a.y = d.y; } continue; }

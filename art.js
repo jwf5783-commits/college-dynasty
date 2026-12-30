@@ -47,5 +47,58 @@ function face(id, jersey, trim, suit) {
   if (st === 'cap') { const k = suit === 1 ? hr : suit === 2 ? '#2b2f3a' : '#16181f'; R(k, 10, 0, 8, 1); R(k, 9, 1, 10, 4); two(k, 8, 3, 1, 3); if (suit !== 1) R('#ffffff30', 10, 2, 8, 1); } if (st === 'bald') R('#ffffff30', 11, 3, 3, 1);
   const u = c.toDataURL(); if (faces.size > 400) faces.clear(); faces.set(key, u); return u;
 }
-window.Art = { man, kitOf, strip, face, F };
+// Bowl emblems, drawn for this game: a 21-pixel badge with an 11 by 11 picture in the bowl's colours.
+const IC = {
+  rose: '...RRRRR...|..RrrrrrR..|.RrRRRRrRR.|.RrRrrRrRR.|.RrRRrRrRR.|.RRrrrrRRR.|..RRRRRRR..|...RRRRR...|.GG..G..GG.|..GGGGGGG..|.....G.....',
+  fleur: '.....Y.....|....YYY....|....YYY....|.YY.YYY.YY.|YYYYYYYYYYY|YY.YYYYY.YY|Y..YYYYY..Y|...YYYYY...|..YYYYYYY..|....YYY....|...YY.YY...',
+  orange: '.....GGG...|....G.GG...|...OOOOO...|..OOWOOOO..|.OOWOOOOOO.|.OWOOOOOOO.|.OOOOOOOOO.|.OOOOOOOOO.|..OOOOOOO..|...OOOOO...|...........',
+  cotton: '...WWWW....|..WWWWWWW..|.WWWsWWWWW.|.WWWWWWWWW.|WWWWWWWsWWW|WWsWWWWWWWW|.WWWWWsWWW.|..bWWWWWb..|...bbWbb...|....bbb....|.....b.....',
+  peach: '......GGG..|.....bGG...|..OOObOOO..|.OOOOoOOOO.|OOWOOoOOOOO|OOOOOoOOOOO|OOOOOoOOOOO|.OOOOoOOOO.|.OOOOoOOOO.|..OOOoOOO..|....OOO....',
+  sun: '.....Y.....|.Y...Y...Y.|..Y.YYY.Y..|...YYYYY...|..YYYYYYY..|YYYYYYYYYYY|..YYYYYYY..|...YYYYY...|..Y.YYY.Y..|.Y...Y...Y.|.....Y.....',
+  citrus: '...YYYYY...|..YWWWWWY..|.YWYYWYYWY.|YWYYYWYYYWY|YWYYYWYYYWY|YWWWWWWWWWY|YWYYYWYYYWY|YWYYYWYYYWY|.YWYYWYYWY.|..YWWWWWY..|...YYYYY...',
+  mission: '....SSS....|...SSSSS...|..SSSSSSS..|.SSSSSSSSS.|.SsSSSSSsS.|.SSSSSSSSS.|.SsSSbSSsS.|.SSSbbbSSS.|.SSSbbbSSS.|.SSSbbbSSS.|SSSSbbbSSSS',
+  pastry: '...........|.bbbbbbbbb.|bWWWWWWWWWb|bWRWWBWWYWb|bWWWWWWWWWb|bWYWWRWWBWb|bWWWWWWWWWb|bWBWWYWWRWb|bWWWWWWWWWb|.bbbbbbbbb.|...........',
+  gator: '...........|.GG........|GWGG.......|GGGGGGGGG..|WGWGWGGGGG.|....GGGGGGG|W.W.W..GGGG|GGGGGGGGGG.|.GGGGGGGG..|...G...G...|..GG..GG...',
+  star: '.....R.....|.....R.....|....RRR....|....RRR....|RRRRRRRRRRR|.RRRRRRRRR.|..RRRRRRR..|...RRRRR...|..RRRRRRR..|..RRR.RRR..|.RR.....RR.',
+  dice: '...........|RRRRRR.....|RWRRWR.....|RRRRRR.....|RRWWRR.....|RRRWWWWWWW.|RWRWkWWWkW.|RRRWWWWWWW.|...WWWkWWW.|...WkWWWkW.|...WWWWWWW.',
+  note: '....YYYYYYY|....YYYYYYY|....Y.....Y|....Y.....Y|....Y.....Y|....Y.....Y|.YYYY..YYYY|YYYYY.YYYYY|YYYYY.YYYYY|.YYY...YYY.|...........',
+  palm: '..GGG.GGG..|.GGGGGGGGG.|GG..GbG..GG|G..GbbG...G|...G.b.G...|.....b.....|.....bb....|......b....|......b....|.SSSSSSSSS.|SSSSSSSSSSS',
+  bell: '.....b.....|...bbbbb...|....YYY....|...YYYYY...|...YWYYY...|...YWYkY...|...YYkYY...|..YYYYkYY..|..YYYkYYY..|.YYYYYYYYY.|.....b.....',
+  jar: '..RRRRRRR..|..RRRRRRR..|...WWWWW...|..WWWWWWW..|.WWWWWWWWW.|.YYYYYYYYY.|.YkYkYkYkY.|.YYYYYYYYY.|.WWWWWWWWW.|.WWWWWWWWW.|..WWWWWWW..',
+  stripe: '..NNNNNNN..|.NWNWNWNWN.|NNWNWNWNWNN|NNWNWNWNWNN|NNWNWNWNWNN|NNWNWNWNWNN|NNWNWNWNWNN|NNWNWNWNWNN|NNWNWNWNWNN|.NWNWNWNWN.|..NNNNNNN..',
+  cactus: '.....G.....|....GGG....|.G..GGG....|.G..GGG..G.|.GG.GGG..G.|..GGGGG.GG.|....GGGGG..|....GGG....|....GGG....|....GGG....|.SSSSSSSSS.',
+  skull: '..WWWWWWW..|.WWWWWWWWW.|.WWWWWWWWW.|.WkkWWWkkW.|.WkkWWWkkW.|.WWWWkWWWW.|..WWWWWWW..|...WkWkW...|W..WWWWW..W|.WWW...WWW.|W.........W',
+  flag: 'bRRRRRRRRRR|bWWWWRRRRRR|bWBWBWWWWWW|bBWBWWWWWWW|bWWWWRRRRRR|bRRRRRRRRRR|bWWWWWWWWWW|bRRRRRRRRRR|b..........|b..........|b..........',
+  anvil: '...........|sssssssssS.|SSSSSSSSSSS|.SSSSSSSSS.|...SSSSS...|....SSS....|....SSS....|...SSSSS...|..SSSSSSS..|.SSSSSSSSS.|...........',
+  anchor: '....WWW....|....W.W....|....WWW....|..WWWWWWW..|.....W.....|.....W.....|W....W....W|WW...W...WW|.WW..W..WW.|..WWWWWWW..|....WWW....',
+  shield: 'YYYYYYYYYYY|YRRRRRRRRRY|YRRRRWRRRRY|YRRRWWWRRRY|YRWWWWWWWRY|YRRWWWWWRRY|YRRWWRWWRRY|.YRRRRRRRY.|..YRRRRRY..|...YRRRY...|....YYY....',
+  cross: '...RRRRR...|...RWWWR...|...RWWWR...|RRRRWWWRRRR|RWWWWWWWWWR|RWWWWWWWWWR|RWWWWWWWWWR|RRRRWWWRRRR|...RWWWR...|...RWWWR...|...RRRRR...',
+  wave: '...........|....BBBB...|..BBBBBBB..|.BBBWWWBBB.|.BBW...WBB.|BBW.....WB.|BBB......W.|BBBB......B|BBBBBBBBBBB|BWBBBWBBBWB|BBBBBBBBBBB',
+  volcano: '....R.O....|...O.R.R...|....ROO....|....RRR....|...bROb....|...bbRbb...|..bbbRbbb..|..bbbOObbb.|.bbbbbRbbb.|GGbbbbbbbGG|GGGGGGGGGGG',
+  zia: '....R.R....|....R.R....|....R.R....|....RRR....|RRRRWWWRRRR|...RWWWR...|RRRRWWWRRRR|....RRR....|....R.R....|....R.R....|....R.R....',
+  ball: '...........|...bbbbb...|..bbbbbbb..|.bbbbbbbbb.|bWbWWWWWbWb|bWbbWbWbbWb|bWbWWWWWbWb|.bbbbbbbbb.|..bbbbbbb..|...bbbbb...|...........',
+  ribbon: '...PPPPP...|..PP...PP..|..PP...PP..|..PP...PP..|...PP.PP...|....PPP....|....PPP....|...PP.PP...|..PP...PP..|.PP.....PP.|PP.......PP',
+  mask: 'V.........Y|VV.......YY|VVVVV.YYYYY|VVVVVVYYYYY|Vk..VVY..kY|VV.kVVYk.YY|VVVVVVYYYYY|.VVVVVYYYY.|..VVV.YYY..|...V...Y...|...........',
+  wrench: '..YY...YY..|.YY.....YY.|.YY.....YY.|.YYY...YYY.|..YYYYYYY..|....YYY....|....YYY....|....YYY....|....YYY....|....Y.Y....|....YYY....',
+  potato: '...........|...bbbbb...|..bbbbbbbb.|.bbSbbbkbbb|bbbbbbbbbbb|bbkbbbbSbbb|bbbbbbbbbbb|bbbSbbkbbb.|.bbbbbbbbb.|..bbbbbb...|...........',
+  canyon: 'YY.........|YY..OOOOO..|....OOOOO..|OOO.ooooo..|OOO.OOOOO.O|ooo.ooooo.O|OOO.OOOOO.o|ooooooooooO|OOOOBBOOOOo|oooBBBooooo|OOBBBBBOOOO',
+  brolly: '....RWR....|..RRRWRRR..|.RRWWRWWRR.|RRRWRRRWRRR|R.R..b..R.R|.....b.....|.....b.....|.....b.....|....SbSS...|.SSSSSSSSS.|SSSSSSSSSSS',
+  fort: 'S.S.S.S.S.S|SSSSSSSSSSS|SSSSSSSSSSS|SSkSSSSSkSS|SSSSSSSSSSS|SSSSkkkSSSS|SSSkkkkkSSS|SSSkkkkkSSS|SSSkkkkkSSS|BBBBBBBBBBB|BWBBBWBBBWB',
+  medal: '.RRWWWWWBB.|.RRWWWWWBB.|..RRWWWBB..|...RRWBB...|....YYY....|...YYYYY...|..YYWWWYY..|..YYWWWYY..|..YYWWWYY..|...YYYYY...|....YYY....',
+  lamp: '....sss....|...s...s...|...sssss...|..sYYYYYs..|..sYWWYYs..|..sYWWYYs..|..sYYYYYs..|..sYYYYYs..|..sssssss..|.sssssssss.|...........',
+  kettle: '...ooooo...|..o.....o..|.o..ooo..o.|...ooooo..o|o.ooooooooo|ooooooooooo|.ooooooooo.|.ooooooooo.|.ooooooooo.|..ooooooo..|...........',
+  flame: '.....R.....|....RR.....|....RRR....|..R.RRRR...|..RRRORRR..|.RRROOORR..|.RROOOOORR.|.RROOYOORR.|.RROYYYORR.|..RRYYYRR..|...RRRRR...',
+  tower: '.Y..WWW..Y.|YY..YYY..YY|.Y..WWW..Y.|....RRR....|....WWW....|....RRR....|...WWWWW...|...RRRRR...|...WWWWW...|..SSSSSSS..|BBBBBBBBBBB',
+  moon: '...YYYY....|..YYYY.....|.YYYY......|.YYY.....W.|YYYY.......|YYYY...W...|YYYY.......|.YYYY....Y.|.YYYYY..YY.|..YYYYYYY..|....YYYY...',
+  cup: 'YYYYYYYYYYY|Y.YYWYYYY.Y|Y.YYWYYYY.Y|.YYYWYYYYY.|...YYYYY...|....YYY....|.....Y.....|.....Y.....|....YYY....|...bbbbb...|...bbbbb...'
+}, PAL = { R: '#d3223a', r: '#8d1226', G: '#2fa044', Y: '#f6c52c', O: '#f58a1f', o: '#c65f12', W: '#ffffff', s: '#c4ccd6', S: '#d8b77a', b: '#7a4a24', B: '#2d7fd6', N: '#14264d', k: '#101010', P: '#f05fa4', V: '#7b35b5' },
+BL = { 'Rose Bowl': ['rose', '#fbe3e8', '#b3122d'], 'Sugar Bowl': ['fleur', '#0b5a36', '#f2dc7a'], 'Orange Bowl': ['orange', '#0f6b4c', '#ffb25c'], 'Cotton Bowl': ['cotton', '#16397e', '#e9eef8'], 'Fiesta Bowl': ['sun', '#c21f2c', '#ffd23f'], 'Peach Bowl': ['peach', '#23386b', '#ffc9a6'], 'Celebration Bowl': ['cup', '#5a1230', '#f3c63f'], 'Citrus Bowl': ['citrus', '#1f5fa8', '#f6c52c'], 'Alamo Bowl': ['mission', '#5a1f1a', '#d8b77a'], 'Pop-Tarts Bowl': ['pastry', '#2d7fd6', '#ffffff'], 'ReliaQuest Bowl': ['skull', '#12284f', '#58c0e8'], 'Gator Bowl': ['gator', '#f3a11c', '#1c3f7a'], 'Texas Bowl': ['star', '#ffffff', '#16397e'], 'Las Vegas Bowl': ['dice', '#141414', '#f3c63f'], 'Music City Bowl': ['note', '#1a2c66', '#f6c52c'], 'Holiday Bowl': ['palm', '#ffd9a0', '#c21f2c'], 'Sun Bowl': ['sun', '#d9501e', '#ffe28a'], 'Liberty Bowl': ['bell', '#1b3a7a', '#d3223a'], "Duke's Mayo Bowl": ['jar', '#f6c52c', '#101010'], 'Pinstripe Bowl': ['stripe', '#c4ccd6', '#14264d'], 'Cactus Bowl': ['cactus', '#f7a24a', '#7a2f12'], 'Gasparilla Bowl': ['skull', '#101010', '#d3223a'], 'Independence Bowl': ['flag', '#9ec4ea', '#14264d'], 'Birmingham Bowl': ['anvil', '#7a2415', '#c4ccd6'], 'Military Bowl': ['anchor', '#14264d', '#f3c63f'], 'Fenway Bowl': ['wrench', '#1d5a35', '#ffffff'], 'Poinsettia Bowl': ['rose', '#f2efe1', '#2fa044'], 'Armed Forces Bowl': ['shield', '#3c4f2a', '#f3c63f'], 'First Responder Bowl': ['cross', '#14264d', '#ffffff'], 'Boca Raton Bowl': ['palm', '#8fd8ef', '#1f5fa8'], 'Hawaii Bowl': ['volcano', '#8fd0f0', '#d3223a'], 'New Mexico Bowl': ['zia', '#f6c52c', '#d3223a'], 'Frisco Bowl': ['ball', '#1c6f9c', '#ffffff'], 'Frisco Football Classic': ['ball', '#7b1d2a', '#d8b77a'], 'Cure Bowl': ['ribbon', '#ffffff', '#f05fa4'], 'New Orleans Bowl': ['mask', '#1d6b3a', '#f6c52c'], '68 Ventures Bowl': ['wave', '#ffe9b8', '#1f5fa8'], 'Famous Idaho Potato Bowl': ['potato', '#2d7fd6', '#f6c52c'], 'Arizona Bowl': ['canyon', '#9adcf2', '#7a2f12'], 'Myrtle Beach Bowl': ['brolly', '#8fd8ef', '#12808a'], 'Puerto Rico Bowl': ['star', '#dfeaf8', '#2d7fd6'], 'San Juan Bowl': ['fort', '#9adcf2', '#7a4a24'], 'Salute to Veterans Bowl': ['medal', '#26364f', '#f3c63f'], 'Tin Lantern Bowl': ['lamp', '#26364f', '#c4ccd6'], 'Saltwater Bowl': ['wave', '#f2efe1', '#1f5fa8'], 'Copper Kettle Bowl': ['kettle', '#f2dfc0', '#7a4a24'], 'Prairie Fire Bowl': ['flame', '#2c1b12', '#f58a1f'], 'Lighthouse Bowl': ['tower', '#14264d', '#f6c52c'], 'Harvest Moon Bowl': ['moon', '#2b2350', '#f58a1f'], 'Big River Bowl': ['wave', '#dff0d8', '#2d5f3a'], 'Canyon Bowl': ['canyon', '#ffe0b0', '#c65f12'] };
+function bowlDraw(c, n, x, y, z = 1) {
+  const b = BL[n]; if (!b) return false; const R = (k, a, d, w, h) => { c.fillStyle = k; c.fillRect(x + a * z, y + d * z, w * z, h * z); };
+  for (const [k, i] of [['#101010', 0], [b[2], 1], [b[1], 3]]) { R(k, i, i + 2, 21 - 2 * i, 17 - 2 * i); R(k, i + 2, i, 17 - 2 * i, 21 - 2 * i); R(k, i + 1, i + 1, 19 - 2 * i, 19 - 2 * i); }
+  IC[b[0]].split('|').forEach((r, j) => [...r].forEach((q, i) => { if (PAL[q]) R(PAL[q], 5 + i, 5 + j, 1, 1); })); return true;
+}
+const bowls = {};
+function bowl(n) { if (!BL[n]) return ''; if (!bowls[n]) { const c = document.createElement('canvas'); c.width = c.height = 21; bowlDraw(c.getContext('2d'), n, 0, 0); bowls[n] = c.toDataURL(); } return bowls[n]; }
+window.Art = { man, kitOf, strip, face, F, bowl, bowlDraw, IC, BL };
 })();
