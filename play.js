@@ -14,7 +14,7 @@ const KN = { dr: .8, dc: .91, rd: .1, cv: -.2, pk1: .15, pk2: .17, cb: 1, jt: 2.
 const RUN = { dy: 2.1, jt: .17, rc: .62, bk: .5, bt: .38, tr: 27, fz: 25, ft: .1, sp: .93, pull: .018, ch: 1.1, cr: 1.12, cu: 1.6, cj: .1, lk: .11, c0: .55, ct: 1, fb: -.2, fr: 2.5, rs: 5, kf: .55, kb: .3, bn: 4.5, kn: 3 };
 const WIDE = 36, DT = 1 / 60, REACH = 2.35;
 // Routes are [downfield, toward the middle] steps from the receiver's start.
-const RT = { go: [[45, 0]], slant: [[3, 0], [15, 13]], hitch: [[7, 0], [5.6, 0]], out: [[7, 0], [7.4, -6]], post: [[12, 0], [30, 13]], corner: [[12, 1], [26, -5]], dig: [[11, 0], [11.4, 24]], cross: [[4, 0], [7, 26]], seam: [[45, 0]], flat: [[1.5, -.5], [2, -9]], swing: [[0, -8], [12, -9]], stop: [[5, 1], [4.6, 1]], leak: [[3, 0], [9, 3]] };
+const RT = { go: [[45, 0]], slant: [[2.6, 0], [13, 13]], hitch: [[6.1, 0], [4.9, 0]], out: [[6.1, 0], [6.4, -6]], post: [[10.4, 0], [26, 13]], corner: [[10.4, 1], [22.6, -5]], dig: [[9.5, 0], [9.9, 24]], cross: [[3.5, 0], [6.1, 26]], seam: [[45, 0]], flat: [[1.5, -.5], [2, -9]], swing: [[0, -8], [12, -9]], stop: [[5, 1], [4.6, 1]], leak: [[3, 0], [9, 3]] };
 const SETS = { short: [['Slants', 'slant', 'slant', 'flat', 'leak'], ['Hitches', 'hitch', 'hitch', 'seam', 'swing'], ['Mesh', 'cross', 'out', 'cross', 'swing'], ['Stick', 'slant', 'out', 'stop', 'swing']], deep: [['Four verts', 'go', 'go', 'seam', 'leak'], ['Post dig', 'post', 'dig', 'flat', 'swing'], ['Smash', 'corner', 'hitch', 'seam', 'leak'], ['Post corner', 'post', 'corner', 'cross', 'leak']], run: [['Inside', 'slant', 'go', 'stop', ''], ['Outside', 'go', 'go', 'stop', '']] };
 SETS.pass = SETS.short.concat(SETS.deep);
 // v, base: speed and time. pk, pd: height of the arc, more for a longer throw. A bullet stays at head height all the way.
@@ -61,7 +61,7 @@ const flat = (dx, dy) => hyp(dx, dy * .475), glide = (T, u) => (1 - Math.exp(-1.
 const stand = P => P.uc ? P.los - 5 : P.qb.x;
 function aim(P, dx, dy, type) { const r = rangeOf(P, type), d = hyp(dx, dy), s = d > r ? r / d : 1; return blow(P, { x: stand(P) + dx * s, y: P.qb.y + dy * s, d: Math.min(d, r), max: d >= r }, type); }
 // How far off a throw lands, in yards: almost nothing for a great passer or a short throw, a lot for a poor one throwing deep.
-const miss = (P, dist, type) => (.12 + dist * .008 + clamp((98 - P.o.qb) / 48, 0, 1.2) * KN.e1 * (Math.min(1, dist / 13.5) ** KN.e0 + Math.max(0, dist - 13.5) * .04)) * TYPES[type].err;
+const miss = (P, dist, type) => (.12 + dist * .008 + clamp((98 - P.o.qb) / 48, 0, 1.2) * KN.e1 * (Math.min(1, dist / 13) ** KN.e0 + Math.max(0, dist - 13) * .04)) * TYPES[type].err;
 // Where a man's own route will have taken him t seconds from now.
 function ahead(r, t) { let x = r.x, y = r.y, l = r.sp * t; for (let i = r.i; i < r.path.length; i++) { const dx = r.path[i][0] - x, dy = r.path[i][1] - y, d = hyp(dx, dy * AR); if (d >= l) return [x + dx * l / d, y + dy * l / d]; x += dx; y += dy; l -= d; } return r.stop || !r.path.length ? [x, y] : [x + r.vx * l / r.sp, clamp(y + r.vy * l / r.sp, 1.2, WIDE - 1.2)]; }
 // The best place for this man to meet the ball: anywhere on its path where it is low enough to catch. g: how far that is off his route.
