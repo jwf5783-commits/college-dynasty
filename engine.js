@@ -67,11 +67,13 @@ function mkPlayer(S, pos, pot, yr) {
   return { id: S.nid++, n: pick(S, F1) + ' ' + ln, pos, yr, pot: soft(pot), ovr: soft(pot - [0, 13, 8, 5, 3][yr] + norm(S, 0, 2)),
     gpa: +clamp(norm(S, 2.8, .4), 2.05, 4).toFixed(2), mor: ri(S, 58, 75), tr: chance(S, .55) ? pick(S, traits) : '', inj: 0, sus: 0, rs: 0, rsUsed: 0, sit: 0, st: {}, car: {}, from: S.year };
 }
-function mkRoster(S, pres) {
-  S.roster = []; const slots = [];
-  for (const p of POS) for (let i = 0; i < NEED[p]; i++) slots.push(p);
-  slots.push(pick(S, ['WR', 'RB', 'QB', 'DL', 'LB', 'DB']));
-  const ys = shuffle(S, slots.map((_, i) => 1 + i % 4));
+// You start short-handed: a quarterback and a kicker for sure, then at least one of each group below with a chance at the others. Walk-ons fill the rest.
+// full is for previews, which need every position. yrs caps the class year, so nobody you inherit on a new job is already gone.
+function mkRoster(S, pres, full, yrs = 4) {
+  S.roster = []; let slots = [];
+  if (full) { for (const p of POS) for (let i = 0; i < NEED[p]; i++) slots.push(p); slots.push(pick(S, ['WR', 'RB', 'QB', 'DL', 'LB', 'DB'])); }
+  else { const some = (a, c) => { const f = pick(S, a); return a.filter(x => x === f || chance(S, c)); }; slots = ['QB', ...some(['WR', 'TE'], .45), ...some(['RB', 'OL'], .45), ...some(['DL', 'LB', 'DB'], .4), 'K']; }
+  const ys = shuffle(S, slots.map((_, i) => 1 + i % yrs));
   slots.forEach((p, i) => S.roster.push(mkPlayer(S, p, norm(S, pres + 6 - Math.max(0, pres - 78) * .3, 5), ys[i])));
   setMine(S);
 }
@@ -116,10 +118,10 @@ function addXp(S, p, n) { let l = xlOf(p); p.xp = (p.xp || 0) + n; while (p.xp >
 // What one game was worth: a base for playing, a bit for winning, and the rest for how well they did. v is the player's stat score for the game.
 function gameXp(p, g, v) { const o = { QB: v * 1.7, RB: v * 3, WR: v * 3.4, TE: v * 4, OL: g.us * 1.2, K: g.us * 1.1 }[p.pos]; return 22 + (g.win ? 12 : 0) + clamp(o === undefined ? (28 - g.them) * 1.1 + v * 6 : o, 0, 80); }
 // One attribute as the game uses it. w is what a walk-on gets.
-const aval = (p, n, w) => { if (!p) return w; const i = ATT[p.pos].findIndex(a => a[0] === n); return p.ovr + (i < 0 ? 0 : lean(p)[i]) + (p.mor - 60) / 12; };
+const aval = (p, n, w) => { if (!p) return w; const i = ATT[p.pos].findIndex(a => a[0] === n); return p.ovr + (i < 0 ? 0 : lean(p)[i]) + (p.mor - 60) / 12 - (p.dn || 0); };
 function units(S) {
   const s = starters(S), walk = clamp(me(S).pres * .62, 40, 58);
-  const u = k => { const a = s[k].map(p => p.ovr + (p.mor - 60) / 12); while (a.length < NEED[k]) a.push(walk); return a.reduce((x, y) => x + y, 0) / a.length; };
+  const u = k => { const a = s[k].map(p => p.ovr + (p.mor - 60) / 12 - (p.dn || 0)); while (a.length < NEED[k]) a.push(walk); return a.reduce((x, y) => x + y, 0) / a.length; };
   const ua = (k, n) => { const a = s[k].map(p => aval(p, n, walk)); while (a.length < NEED[k]) a.push(walk); return a.reduce((x, y) => x + y, 0) / a.length; };
   const oc = S.oc ? OCS[S.oc.k] : null, dc = S.dc ? DCS[S.dc.k] : null, ol = S.oc ? S.oc.lv : 0, dl = S.dc ? S.dc.lv : 0;
   const q = u('QB'), r = u('RB'), w = u('WR'), t = u('TE'), o = u('OL'), all = [...s.DL, ...s.LB, ...s.DB], hk = all.length ? all.reduce((a, p) => a + aval(p, p.pos === 'DL' ? 'Strip' : 'Ball skills', walk) - p.ovr, 0) / all.length : 0;
@@ -157,7 +159,9 @@ function mkGoals(S) {
 }
 function expWins(S) {
   const t = me(S), opp = S.sched.map((_, i) => myGame(S, i)).filter(Boolean).map(g => S.teams[g.h === S.me ? g.a : g.h]), avg = opp.reduce((a, x) => a + x.pres, 0) / opp.length;
-  return clamp(Math.round(opp.length / (1 + Math.exp(-(t.pres - avg) / 13)) + .2) - dif(S).exp, 3, 11);
+  // Your first team at a school is short-handed, so the school asks for less that year.
+  const thin = (S.tenure || 0) <= 1 ? clamp(t.pres - rate(t) - 3, 0, 20) * .9 : 0;
+  return clamp(Math.round(opp.length / (1 + Math.exp(-(t.pres - thin - avg) / 13)) + .2) - dif(S).exp, 3, 11);
 }
 const regoal = S => { S.exp = expWins(S); const g = S.goals.find(x => x.k === 'wins'); if (g) { g.n = S.exp; g.t = `Win ${S.exp} regular-season games`; } };
 function setSlate(S, k) { S.slate = k; mkSched(S); mkGoals(S); }
@@ -380,8 +384,27 @@ const MATCH = { run: { box: -2.2, base: 0, shell: 2 }, short: { box: .06, base: 
 function startGame(S, opp, home, tag, big) {
   const o = S.teams[opp], u = setMine(S), D = dif(S), d = D.up + target(S), hf = home === null ? 0 : (home ? 1.5 + fx(S, 'stad') * .5 : -1.5), lo = rate(me(S)) - D.floor;
   S.g = { opp, home, tag, us: 0, them: 0, q: 1, clk: S.qlen || 120, side: 'O', pos: 25, down: 1, togo: 10, log: [], over: 0, ot: 0, box: {}, u, oOff: Math.max(o.off + d, lo) - hf, oDef: Math.max(o.def + d, lo) - hf, fake: D.fake, kv: D.kick, lean: .35 + rnd(S) * .3, hf, tgt: target(S), big: big || null };
-  S.g.dir = chance(S, .5) ? 1 : -1; S.g.recv = S.g.side = chance(S, .5) ? 'O' : 'D'; S.g.kr = S.g.side === 'O' ? 1 : 0; newLook(S); return S.g;
+  S.g.dir = chance(S, .5) ? 1 : -1; S.g.recv = S.g.side = chance(S, .5) ? 'O' : 'D'; S.g.kr = S.g.side === 'O' ? 1 : 0; S.g.pl = Object.values(starters(S)).flat().map(p => p.id); newLook(S); return S.g;
 }
+// Injuries happen on contact, during the game. lv 1 is a knock, 2 is a real injury a player can still try to play on, 3 means they have to come out.
+const HURT = [['bruised ribs', 'a sore shoulder', 'a jammed thumb', 'a rolled ankle'], ['a pulled hamstring', 'a high ankle sprain', 'a sprained knee', 'a cracked rib'], ['a concussion', 'a broken collarbone', 'a torn knee ligament', 'a broken foot']];
+function ding(S, p, c) {
+  const g = S.g; if (!p || g.hurt || p.inj || p.pos === 'K') return;
+  if (!chance(S, Math.min(.35, c * clamp(1.6 - aval(p, 'Stamina', 60) / 110, .5, 1.4) * (S.practice === 'hard' ? 1.5 : 1) * (p.dn ? 6 : p.nick ? 2 : 1)))) return;
+  const r = rnd(S), lv = p.dn ? Math.min(3, p.hl + 1) : r < .5 ? 1 : r < .84 ? 2 : 3, nm = pick(S, HURT[lv - 1]); g.hurt = { id: p.id, lv, nm, worse: p.dn ? 1 : 0, wk: lv === 1 ? (chance(S, .3) ? 1 : 0) : lv === 2 ? ri(S, 1, 3) : nm === 'a concussion' ? ri(S, 1, 2) : ri(S, 4, 8) };
+}
+// Who comes in: the best healthy backup at the same position. Players you benched yourself come last.
+const subOf = (S, p) => { const st = starters(S)[p.pos]; return S.roster.filter(q => q.pos === p.pos && q !== p && !q.inj && !q.sus && !q.rs && !st.includes(q)).sort((a, b) => a.sit - b.sit || b.ovr - a.ovr)[0] || null; };
+const weeks = n => `${n} week${n === 1 ? '' : 's'}`;
+// how: 'stay' plays on, weaker and at six times the risk of something worse. 'out' ends their day and brings in a backup if there is one.
+function settle(S, how) {
+  const g = S.g, h = g && g.hurt; if (!h) return ''; const p = P(S, h.id); g.hurt = null; if (!p) return '';
+  if (how === 'stay' && h.lv < 3) { p.dn = h.lv === 1 ? 4 : 9; p.hl = h.lv; p.hw = h.wk; g.u = units(S); return `${p.n} stays in.`; }
+  const q = subOf(S, p); p.dn = p.hl = p.hw = 0; p.inj = h.wk + 1; if (q) { q.sit = 0; (g.pl = g.pl || []).push(q.id); } g.u = units(S); if (h.wk) say(S, `${p.pos} ${p.n} has ${h.nm}: out ${weeks(h.wk)}.`); return q ? `${q.n} comes in.` : 'No substitutions. A walk-on fills in.';
+}
+// The quarterback's arm wears down: every throw costs a little, more with low stamina, and every hit costs a yard or more. Half time gives some back.
+const qbw = S => { const g = S.g, q = starters(S).QB[0], k = q ? q.id : 0; g.qw = g.qw || {}; return g.qw[k] = g.qw[k] || { t: 0, h: 0 }; };
+const wearOf = S => { const w = qbw(S), q = starters(S).QB[0], st = aval(q, 'Stamina', 50); return clamp(Math.max(0, w.t - 4) * (.12 + clamp(90 - st, 0, 50) / 260) + w.h * 1.3, 0, 14); };
 // Success makes opponents play better, and the game screen says so: +2 while ranked in the top 10, +3 per title in the last three seasons.
 function target(S) { return (S.order && rankOf(S, S.me) <= 10 ? 2 : 0) + 3 * S.hist.slice(0, 3).filter(h => h.title && h.team === S.me && !!h.lv === !!me(S).lv).length; }
 function newLook(S) { const g = S.g, r = rnd(S); g.real = r < .34 ? 'box' : r < .67 ? 'base' : 'shell'; if (g.togo >= 9 && g.down >= 3 && chance(S, .6)) g.real = 'shell'; if (g.togo <= 2 && chance(S, .5)) g.real = 'box'; g.show = chance(S, (g.fake || .2) * 1.5) ? pick(S, Object.keys(LOOKS)) : g.real; }
@@ -411,12 +434,12 @@ function endPoss(S, _, pos) {
 function tick(S, sec) {
   const g = S.g; if (g.over) return; if (!g.ot) { g.clk -= sec; if (g.clk <= 0) { const len = S.qlen || 120; g.clk = 0;
     if (g.q === 4) { if (g.us !== g.them) return over(S); g.ot = 1; g.kr = 0; g.half = false; g.side = chance(S, .5) ? 'O' : 'D'; g.pos = 75; g.down = 1; g.togo = 10; g.turned = 1; g.brk = 'Overtime'; }
-    else { g.q++; g.clk = len; g.brk = g.q === 3 ? 'Half time' : `End of quarter ${g.q - 1}`; if (g.q === 3) { g.side = g.recv === 'O' ? 'D' : 'O'; g.pos = 25; g.down = 1; g.togo = 10; g.turned = 1; g.kr = g.side === 'O' ? 1 : 0; } } } }
+    else { g.q++; if (g.q === 3) for (const k in g.qw) { g.qw[k].t *= .5; g.qw[k].h *= .6; } g.clk = len; g.brk = g.q === 3 ? 'Half time' : `End of quarter ${g.q - 1}`; if (g.q === 3) { g.side = g.recv === 'O' ? 'D' : 'O'; g.pos = 25; g.down = 1; g.togo = 10; g.turned = 1; g.kr = g.side === 'O' ? 1 : 0; } } } }
   if (g.side === 'O' && !g.over) newLook(S);
 }
 function over(S) { const g = S.g; g.over = 1; g.win = g.us > g.them ? 1 : 0; if ((g.hand || 0) >= 6) { const m = g.us - g.them; S.adapt = clamp((S.adapt || 0) + (m >= 14 ? 1.5 : m > 0 ? 1 : m > -14 ? -1 : -1.5), -4, 3); } }
 // What the hands-on play needs from the current game. The defense adapts to how the player has been doing.
-function handOpts(S, c, set) { const g = S.g, s = starters(S), w = clamp(me(S).pres * .62, 40, 58), tired = p => p && (g.q === 4 || g.ot) ? Math.max(0, 74 - aval(p, 'Stamina', w)) / 7 : 0, v = (p, n) => aval(p, n, w) - tired(p), oc = S.oc ? OCS[S.oc.k] : 0, b = k => oc ? oc[k] * S.oc.lv : 0, late = g.q === 4 && Object.values(s).flat().some(p => p.tr === 'Clutch') ? 3 : 0; return { los: g.pos, togo: g.togo, call: c, set, show: g.show, real: g.real, qb: v(s.QB[0], 'Accuracy') + late + (b('short') + b('deep')) / 2, arm: v(s.QB[0], 'Arm strength') + late, poise: v(s.QB[0], 'Poise') + late, rb: v(s.RB[0], 'Speed') + b('run'), wr1: v(s.WR[0], 'Route running') + b('deep'), wr2: v(s.WR[1], 'Route running') + b('deep'), te: v(s.TE[0], 'Route running') + b('short'), ol: v(s.OL[0], 'Pass block'), olr: v(s.OL[0], 'Run block') + b('run') * .5, sec: v(s.RB[0], 'Ball security'), at: { wr1: [v(s.WR[0], 'Speed'), v(s.WR[0], 'Catching'), v(s.WR[0], 'Strength')], wr2: [v(s.WR[1], 'Speed'), v(s.WR[1], 'Catching'), v(s.WR[1], 'Strength')], te: [v(s.TE[0], 'Speed'), v(s.TE[0], 'Catching'), v(s.TE[0], 'Strength')], rb: [v(s.RB[0], 'Speed') + b('run'), v(s.RB[0], 'Hands'), v(s.RB[0], 'Power') + b('run')] }, rush: g.oDef, cover: g.oDef, lvl: dif(S).lvl }; }
+function handOpts(S, c, set) { const g = S.g, s = starters(S), w = clamp(me(S).pres * .62, 40, 58), tired = p => p && (g.q === 4 || g.ot) ? Math.max(0, 74 - aval(p, 'Stamina', w)) / 7 : 0, v = (p, n) => aval(p, n, w) - tired(p), oc = S.oc ? OCS[S.oc.k] : 0, b = k => oc ? oc[k] * S.oc.lv : 0, late = g.q === 4 && Object.values(s).flat().some(p => p.tr === 'Clutch') ? 3 : 0; return { los: g.pos, togo: g.togo, call: c, set, show: g.show, real: g.real, qb: v(s.QB[0], 'Accuracy') + late + (b('short') + b('deep')) / 2, arm: aval(s.QB[0], 'Arm strength', w) + late, wear: wearOf(S), poise: v(s.QB[0], 'Poise') + late, rb: v(s.RB[0], 'Speed') + b('run'), wr1: v(s.WR[0], 'Route running') + b('deep'), wr2: v(s.WR[1], 'Route running') + b('deep'), te: v(s.TE[0], 'Route running') + b('short'), ol: v(s.OL[0], 'Pass block'), olr: v(s.OL[0], 'Run block') + b('run') * .5, sec: v(s.RB[0], 'Ball security'), at: { wr1: [v(s.WR[0], 'Speed'), v(s.WR[0], 'Catching'), v(s.WR[0], 'Strength')], wr2: [v(s.WR[1], 'Speed'), v(s.WR[1], 'Catching'), v(s.WR[1], 'Strength')], te: [v(s.TE[0], 'Speed'), v(s.TE[0], 'Catching'), v(s.TE[0], 'Strength')], rb: [v(s.RB[0], 'Speed') + b('run'), v(s.RB[0], 'Hands'), v(s.RB[0], 'Power') + b('run')] }, rush: g.oDef, cover: g.oDef, lvl: dif(S).lvl }; }
 // Kickoff returns. The receiver in the second spot runs them back; a simulated kickoff is a touchback at the 25.
 const returner = S => { const s = starters(S); return s.WR[1] || s.RB[0] || s.WR[0]; };
 function retOpts(S) { const g = S.g, p = returner(S), w = clamp(me(S).pres * .62, 40, 58); return { ret: aval(p, 'Speed', w), pow: aval(p, p && p.pos === 'RB' ? 'Power' : 'Strength', w), block: w * .5 + (starters(S).LB[0] ? starters(S).LB[0].ovr : w) * .5, cover: g.oDef, lvl: dif(S).lvl }; }
@@ -427,7 +450,7 @@ function kickRet(S, out) {
   else if (out.tb || out.x <= 0) { g.pos = 25; g.down = 1; g.togo = 10; txt = 'Touchback. Your ball at the 25.'; logp(g, txt, 0); }
   else if (out.to) { txt = 'Fumble on the return! They recover.'; logp(g, txt, -1); endPoss(S, 'D', 100 - x); }
   else { g.pos = x; g.down = 1; g.togo = Math.min(10, 100 - x); txt = `${n} returns it to ${x > 50 ? 'their ' + (100 - x) : x === 50 ? 'midfield' : 'the ' + x}.`; logp(g, txt, x > 39 ? 1 : 0); }
-  tick(S, 5); return { txt };
+  if (!out.tb && !out.td && out.x > 0) ding(S, p, .008); tick(S, 5); return { txt };
 }
 const logp = (g, t, good) => { g.log.unshift({ t, good, s: `${g.us}-${g.them}` }); g.last = t; };
 // Called on offense. call: run | short | deep | fg | punt
@@ -439,7 +462,8 @@ function callPlay(S, c, ext) {
   if (c === 'punt') { const d = Math.round(norm(S, 41, 6)); logp(g, `Punt, ${d} yards.`, 0); endPoss(S, 'D', Math.max(100 - (from + d), 12)); return { c, from, to: Math.min(100, from + d), txt: g.last }; }
   const late = g.q === 4 || g.ot, cl = late && Object.values(starters(S)).flat().some(p => p.tr === 'Clutch') ? 3 : 0, look = g.real, fooled = g.show !== g.real;
   if (ext) g.hand = (g.hand || 0) + 1;
-  const r = ext ? { y: ext.y, r: ext.r, to: ext.to } : snap(S, c, g.u, { rd: g.oDef, pd: g.oDef }, look, cl); let to = Math.min(100, from + r.y), txt; const td = !r.to && to >= 100; if (td) r.y = 100 - from; g.star = ''; credit(S, c, r, td, ext && ext.who); const who = g.star || 'Walk-on';
+  const r = ext ? { y: ext.y, r: ext.r, to: ext.to } : snap(S, c, g.u, { rd: g.oDef, pd: g.oDef }, look, cl); let to = Math.min(100, from + r.y), txt; const td = !r.to && to >= 100; if (td) r.y = 100 - from; g.star = ''; credit(S, c, r, td, ext && ext.who);
+  { const s = starters(S), hit = r.r === 'sack' || ext && ext.hit; if (c !== 'run') { const w = qbw(S); if (r.r !== 'sack') w.t++; if (hit) w.h++; if (hit) ding(S, s.QB[0], r.r === 'sack' ? .02 : .008); } if (g.star && !td && !r.to) ding(S, S.roster.find(p => p.n === g.star), .007); ding(S, s.OL[0], .0016); } const who = g.star || 'Walk-on';
   if (r.to) { txt = r.to === 1 ? 'Fumble! Defense recovers.' : 'Intercepted!'; logp(g, txt, -1); endPoss(S, 'D', 100 - (ext ? clamp(Math.round(ext.spot), 2, 98) : r.to === 2 ? Math.min(98, from + (c === 'deep' ? 20 : 7)) : to)); }
   else if (td) { g.us += 7; txt = `Touchdown! ${who}, ${r.y} yards.`; logp(g, txt, 2); endPoss(S, 'D', 25); }
   else {
@@ -452,7 +476,7 @@ function callPlay(S, c, ext) {
   return { c, from, to, r, td, txt };
 }
 // Called on defense: one call sets the whole drive. d: box | base | shell
-function defend(S, d) { const g = S.g; if (!g || g.over || g.side !== 'D') return null; const them = g.them, left = g.clk, q = g.q, ot = g.ot, x = drive(S, d), need = x.n * 9 + 6; if (!ot && q % 2 === 0 && need > left && g.them > them && !chance(S, left / need)) { g.them = them; x.txt = 'They run out of time.'; g.log[0].t = x.txt; g.log[0].s = `${g.us}-${g.them}`; } if (!g.over) tick(S, need); return x; }
+function defend(S, d) { const g = S.g; if (!g || g.over || g.side !== 'D') return null; const them = g.them, left = g.clk, q = g.q, ot = g.ot, x = drive(S, d), st = starters(S), hit = [...st.DL, ...st.LB, ...st.DB], need = x.n * 9 + 6; if (!ot && q % 2 === 0 && need > left && g.them > them && !chance(S, left / need)) { g.them = them; x.txt = 'They run out of time.'; g.log[0].t = x.txt; g.log[0].s = `${g.us}-${g.them}`; } if (!g.over) { if (hit.length) ding(S, pick(S, hit), .0011 * x.n * hit.length); tick(S, need); } return x; }
 function drive(S, d) {
   const g = S.g; if (!g || g.over || g.side !== 'D') return null;
   let pos = g.pos, down = 1, togo = 10, n = 0, runs = 0; const from = pos, off = { run: g.oOff, short: g.oOff, deep: g.oOff }, def = { rd: g.u.rd, pd: g.u.pd, hk: g.u.hk }; let txt;
@@ -469,7 +493,7 @@ function drive(S, d) {
   g.runs = (g.runs || 0) + runs; g.plays = (g.plays || 0) + n; return { d, from, to: clamp(pos, 0, 100), n, txt };
 }
 function autoCall(S) {
-  const g = S.g; if (g.side === 'D') return defend(S, g.lean > .55 ? 'box' : 'base');
+  const g = S.g; if (g.hurt) settle(S, g.hurt.lv === 1 ? 'stay' : 'out'); if (g.side === 'D') return defend(S, g.lean > .55 ? 'box' : 'base');
   if (g.down === 4) { if (g.togo <= 1 && g.pos > 45) return call(S, 'run'); if (g.pos >= 62) return call(S, 'fg'); if (!(g.q === 4 && g.clk < 45 && g.us < g.them)) return call(S, 'punt'); return call(S, 'deep'); }
   const u = g.u, best = { box: u.deep > u.short + 4 ? 'deep' : 'short', base: 'short', shell: 'run' }[g.show]; return call(S, chance(S, .7) ? best : pick(S, ['run', 'short', 'deep']));
 }
@@ -499,12 +523,12 @@ function finishWeek(S) {
   recTick(S, mg && mg.win); S.g = null; rollEvent(S); if (S.week >= WEEKS) { S.ev = null; endRegular(S); }
 }
 function after(S, bye, g) {
-  S.lu = []; if (g) mvp(S);
+  S.lu = []; if (g) { if (g.hurt) settle(S, 'out'); mvp(S); }
   const st = Object.values(starters(S)).flat(), lead = S.roster.some(p => p.tr === 'Leader');
   for (const p of S.roster) {
-    const on = st.includes(p); p.gpa += gpaDelta(S, p, bye) + ((S.tut || []).includes(p.id) ? .25 : 0);
+    const on = g && g.pl ? g.pl.includes(p.id) : st.includes(p); if (p.nick) p.nick--; if (p.dn) { const n = p.hw + (p.hl > 1 && chance(S, .5) ? 1 : 0); p.nick = n + 2; p.dn = p.hl = p.hw = 0; if (n) { p.inj = n + 1; say(S, `${p.pos} ${p.n} played hurt: out ${weeks(n)}.`); } } p.gpa += gpaDelta(S, p, bye) + ((S.tut || []).includes(p.id) ? .25 : 0);
     addXp(S, p, (g && on ? gameXp(p, g, p.gv || 0) : 24) * { hard: 1.35, mid: 1, study: .65 }[S.practice] * (1 + fx(S, 'train') * .1) * (p.tr === 'Workhorse' ? 1.3 : 1));
-      if (g) { const f = S.phase === 'post' ? 'pg' : 'gp'; p[f] = (p[f] || 0) + (on ? 1 : 0); p.mor += g.win ? 3 : lead ? -1 : -3; if (on && chance(S, (S.practice === 'hard' ? .03 : .016) * (p.pos === 'K' ? 1 : clamp(1.6 - aval(p, 'Stamina', 60) / 110, .5, 1.4)))) { p.inj = ri(S, 2, 4); say(S, `${p.pos} ${p.n} is hurt: out ${p.inj - 1} week${p.inj > 2 ? 's' : ''}.`); } }
+      if (g) { const f = S.phase === 'post' ? 'pg' : 'gp'; p[f] = (p[f] || 0) + (on ? 1 : 0); p.mor += g.win ? 3 : lead ? -1 : -3; }
     p.mor += (on ? 1 : p.yr > 1 && !p.rs ? -1.5 : 0) + (S.practice === 'hard' ? -1 : 0) + (60 - p.mor) * .05 + (S.roster.some(q => q.tr === 'Partier') ? .3 : 0);
     if (p.inj) p.inj--; if (!p.sus && p.gpa < GPA_MIN) { p.sus = 1; say(S, `${p.pos} ${p.n} is suspended until their GPA is back to ${GPA_BACK}.`); } else if (p.sus && p.gpa >= GPA_BACK) { p.sus = 0; say(S, `${p.pos} ${p.n} is eligible again.`); }
   }
@@ -665,7 +689,7 @@ function toJobs(S) { // reach = the most prestigious school that will call. It i
   S.invite = null; const t = me(S); if (!f && t.lv > 0 && S.tenure > 1 && t.w >= 9 && t.pres >= [0, 68, 58][t.lv]) { const c = S.confs.map((c, i) => i).filter(i => S.confs[i].l === t.lv - 1 && S.confs[i].k && S.teams.filter(x => x.conf === i).length < 20), av = i => { const m = S.teams.filter(x => x.conf === i); return m.reduce((a, x) => a + x.pres, 0) / m.length; }; if (c.length) S.invite = c.sort((a, b) => av(a) - av(b))[Math.min(c.length - 1, ri(S, 0, 2))]; }
 }
 function takeJob(S, id, bring) {
-  if (id !== S.me) { const b = P(S, bring); S.me = id; S.tenure = 0; S.sec = 60; S.fans = 40; { const n = clamp(Math.round((me(S).pres - 40) / 11), 1, 5); S.fac = { train: n, acad: n, stad: n }; } S.oc = S.dc = null; S.invite = null; mkRoster(S, me(S).pres); S.roster = S.roster.filter(p => p.yr < 4); if (b) { b.mor = 85; b.why = ''; b.prom = 0; S.roster.push(b); } S.board = S.board.map(r => ({ ...r, st: 'lost' })); S.fund = Math.min(capOf(S), 2 * (22 + Math.round(me(S).pres / 8))); S.led = { start: S.fund }; S.inv = {}; say(S, `You take over at ${me(S).n}.`); }
+  if (id !== S.me) { const b = P(S, bring); S.me = id; S.tenure = 0; S.sec = 60; S.fans = 40; { const n = clamp(Math.round((me(S).pres - 40) / 11), 1, 5); S.fac = { train: n, acad: n, stad: n }; } S.oc = S.dc = null; S.invite = null; mkRoster(S, me(S).pres, 0, 3); if (b) { b.mor = 85; b.why = ''; b.prom = 0; S.roster.push(b); } S.board = S.board.map(r => ({ ...r, st: 'lost' })); S.fund = Math.min(capOf(S), 2 * (22 + Math.round(me(S).pres / 8))); S.led = { start: S.fund }; S.inv = {}; say(S, `You take over at ${me(S).n}.`); }
   mkPortal(S);
 }
 function joinConf(S, c) { const t = me(S); t.conf = c; t.lv = S.confs[c].l; t.rv = -1; t.base = Math.max(t.base, t.pres - 6); S.invite = null; say(S, `${t.n} joins the ${S.confs[c].n}.`); }
@@ -708,7 +732,7 @@ function invest(S, k) { const w = invOk(S, k); if (w) return w; pay(S, 'inv', IN
 const spotsNow = S => CAP - S.roster.length - S.board.filter(r => r.st === 'signed').length;
 function nextYear(S) {
   signDay(S); S.on = S.inv; S.inv = {}; S.pin = []; S.decl = [];
-  for (const p of S.roster) { if (p.rs) { p.rs = 0; p.rsUsed = 1; } else p.yr++; p.gpa = clamp(p.gpa + .35, 2.2, 4); p.mor = clamp(p.mor + 5, 50, 90); lift(p, ATT[p.pos].map((_, i) => Math.max(0, p.pot + lean0(p)[i] - p.ovr - lean(p)[i]) * .12)); p.inj = p.sus = p.sit = p.gp = p.pg = 0; p.why = ''; p.mt = -1; p.st = {}; p.pst = {}; }
+  for (const p of S.roster) { if (p.rs) { p.rs = 0; p.rsUsed = 1; } else p.yr++; p.gpa = clamp(p.gpa + .35, 2.2, 4); p.mor = clamp(p.mor + 5, 50, 90); lift(p, ATT[p.pos].map((_, i) => Math.max(0, p.pot + lean0(p)[i] - p.ovr - lean(p)[i]) * .12)); p.inj = p.sus = p.sit = p.gp = p.pg = p.nick = p.dn = 0; p.why = ''; p.mt = -1; p.st = {}; p.pst = {}; }
   for (const r of S.board.filter(r => r.st === 'signed')) { const { stars, w, i, ri: a, rv, sc, off, vis, near, vw, st, tops, db, nil, fw, safe, cm, pw, ...p } = r; S.roster.push({ ...p, st: {}, from: S.year + 1 }); }
   for (const t of S.teams) if (t.id !== S.me) { t.off = clamp(t.off * .35 + norm(S, t.pres, 4) * .65, 36, 97); t.def = clamp(t.def * .35 + norm(S, t.pres, 4) * .65, 36, 97); }
   for (const k of ['oc', 'dc']) if (S[k] && --S[k].yrs <= 0) { say(S, `Your ${k === 'oc' ? 'offensive' : 'defensive'} coordinator's contract is up. An interim takes over.`); S[k] = null; }
@@ -756,7 +780,7 @@ const top3 = (S, lv) => S.teams.filter(t => t.lv === lv && S.confs[t.conf].k).so
 const DEMO = { pre: [0, 0, () => 1], mid: [0, 0, S => S.week >= 7], squad: [0, 0, S => S.week >= 3], dil: [0, 0, S => !!S.ev && S.week > 2], cc: [0, 97, inCC], big: [0, 99, S => myPo(S)], champ: [0, 99, S => myPo(S) && S.po.r === S.po.n - 1], watch: [0, 66, S => live(S) && S.roster.filter(p => p.why).length > 1], sign: [0, 85, S => S.phase === 'sign' && S.sd.length > 1 && S.sd.some(x => x.ok)], nat: [0, 99, S => myPo(S) && S.po.r === S.po.n - 1], sm: [2, 90, S => myPo(S)], smf: [2, 92, S => myPo(S) && S.po.r === S.po.n - 1], pick: [0, 99, S => canPick(S)], bowl: [0, 76, S => S.phase === 'post' && !!S.po.bowl && !S.po.bowl.s], rev: [0, 99, S => S.phase === 'review'], draft: [0, 95, S => S.phase === 'review' && S.roster.some(p => p.yr === 4 && p.ovr > 84)], decl: [0, 90, S => S.phase === 'review'], inv: [0, 95, S => S.phase === 'portal' && S.hist[0].draft.length > 0], jobs: [1, 90, S => S.phase === 'jobs' && S.offers.length > 0], fired: [0, 45, S => S.phase === 'review'], invite: [2, 92, S => S.phase === 'jobs'], portal: [0, 0, S => S.phase === 'portal'], years: [2, 0, S => S.year > 5 && S.week > 0] };
 function demo(pk, key) {
   const [lv, str, stop] = DEMO[key]; let S; for (let z = 0; z < 25; z++) {
-    const t0 = parse(pk || PACK), ls = top3({ teams: t0.teams, confs: t0.confs }, t0.confs.some(c => c.l === lv) ? lv : 1), team = ls[z % ls.length].id; S = newCareer({ pack: pk, team, seed: 40 + z * 97, dif: str > 80 ? 'easy' : 'med' }); S.demo = key; if (str) { mkRoster(S, str); S.exp = expWins(S); }
+    const t0 = parse(pk || PACK), ls = top3({ teams: t0.teams, confs: t0.confs }, t0.confs.some(c => c.l === lv) ? lv : 1), team = ls[z % ls.length].id; S = newCareer({ pack: pk, team, seed: 40 + z * 97, dif: str > 80 ? 'easy' : 'med' }); S.demo = key; if (key !== 'pre') { mkRoster(S, str || me(S).pres, 1); S.exp = expWins(S); }
     if (key === 'fired') { S.tenure = 3; S.sec = 1; } if (auto(S, stop)) { if (key === 'fired' && !S.hist[0].fired) continue; break; }
   }
   if (key === 'squad') { const st = starters(S), b = S.roster.find(p => !isStarter(S, p)); st.WR[1].sit = 1; st.LB[0].inj = 3; st.DB[0].sus = 1; st.DB[0].gpa = 1.9; if (b) { b.rs = 1; } setMine(S); }
@@ -766,6 +790,6 @@ function demo(pk, key) {
   if (key === 'portal') { S.roster.slice(0, 5).filter((_, i) => i % 2 === 0).forEach(p => { p.mor = 30; p.tr = ''; p.rs = 0; }); mkPortal(S); }
   if (key === 'invite') S.invite = S.confs.findIndex(c => c.l === 1 && c.k); S.dif = 'ext'; return S;
 }
-const API = { CONFS, LV, brand, parse, PACK, pull, blocked, byConf, postName, inCC, donate, upgrade, DIF, dif, regoal, fx, outlook, stakes, demo, DEMO, POS, NEED, CAP, WEEKS, BYE, GPA_MIN, GPA_BACK, POSS, YEARS, COST, WANTS, TRAITS, OCS, DCS, FAC, LOOKS, mkTeams, newCareer, me, rate, P, starters, isStarter, units, setMine, capOf, setSlate, myGame, rank, rankOf, target, hoursOf, fit, reserved, spots, spotsNow, recruit, raiseCap, CAPUP, CAPSTEP, DRAFTK, payPc, findL, fav, EV, PROS, bestMove, targets, canRec, autoRec, homeWk, capP, STEP, xpNeed, xlOf, room, boost, boostAll, bestUp, upsOf, fanPay, teamGpa, tutorsOf, gpaDelta, risk, tutor, redshirt, canRs, answer, evText, handOpts, call, defend, autoCall, simGame, fgP, kickoff, finishWeek, postGame, attrs, ATT, soft, kickOf, postKick, finishPost, kickRet, retOpts, returner, signDay, recTick, bigGame, teamStats, pickPc, classRank, classPts, meet, meetPc, watch, postWhere, canPick, openBowls, pickBowl, rn, CITY, BOWLS, mkBowls, tie, realL, toJobs, takeJob, joinConf, keep, vow, vowPc, bid, bids, bidPc, portalVisit, portalDay, KIND, INV, invest, invOk, runDraft, declare, talkPc, stayCost, rdOf, rsOk, RSMAX, pipeOf, gem, nilOf, flipPc, nextYear, facCost, build, hireCost, hire, cut, clamp };
+const API = { settle, subOf, wearOf, weeks, mkRoster, CONFS, LV, brand, parse, PACK, pull, blocked, byConf, postName, inCC, donate, upgrade, DIF, dif, regoal, fx, outlook, stakes, demo, DEMO, POS, NEED, CAP, WEEKS, BYE, GPA_MIN, GPA_BACK, POSS, YEARS, COST, WANTS, TRAITS, OCS, DCS, FAC, LOOKS, mkTeams, newCareer, me, rate, P, starters, isStarter, units, setMine, capOf, setSlate, myGame, rank, rankOf, target, hoursOf, fit, reserved, spots, spotsNow, recruit, raiseCap, CAPUP, CAPSTEP, DRAFTK, payPc, findL, fav, EV, PROS, bestMove, targets, canRec, autoRec, homeWk, capP, STEP, xpNeed, xlOf, room, boost, boostAll, bestUp, upsOf, fanPay, teamGpa, tutorsOf, gpaDelta, risk, tutor, redshirt, canRs, answer, evText, handOpts, call, defend, autoCall, simGame, fgP, kickoff, finishWeek, postGame, attrs, ATT, soft, kickOf, postKick, finishPost, kickRet, retOpts, returner, signDay, recTick, bigGame, teamStats, pickPc, classRank, classPts, meet, meetPc, watch, postWhere, canPick, openBowls, pickBowl, rn, CITY, BOWLS, mkBowls, tie, realL, toJobs, takeJob, joinConf, keep, vow, vowPc, bid, bids, bidPc, portalVisit, portalDay, KIND, INV, invest, invOk, runDraft, declare, talkPc, stayCost, rdOf, rsOk, RSMAX, pipeOf, gem, nilOf, flipPc, nextYear, facCost, build, hireCost, hire, cut, clamp };
 if (typeof module !== 'undefined') module.exports = API; else root.E = API;
 })(typeof self !== 'undefined' ? self : this);

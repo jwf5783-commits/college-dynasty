@@ -27,7 +27,8 @@ function create(o) {
   P.lane = run ? (set[0] === 'Inside' ? 18 + (R() - .5) * 5 : R() < .5 ? 7.5 : 28.5) : 0; return P;
 }
 // 40 yards is the longest throw there is, and only a maxed-out star arm gets there. An average arm throws about 30.
-const maxRange = P => clamp(40 - (98 - (P.o.arm || P.o.qb)) * .37, 16, 40), BUL = 30;
+// o.wear is how many yards a tired or beaten-up quarterback has lost.
+const maxRange = P => Math.max(13, clamp(40 - (98 - (P.o.arm || P.o.qb)) * .37, 16, 40) - (P.o.wear || 0)), BUL = 30;
 // How far each throw can go. Nobody throws a bullet more than 30 yards.
 const rangeOf = (P, type) => type === 'bul' ? Math.min(BUL, maxRange(P) * TYPES.bul.range) : maxRange(P) * TYPES[type].range;
 function spec(P, type, dist) { const k = TYPES[type]; return { T: k.base + dist / k.v, pk: k.pk + dist * k.pd }; }
@@ -36,13 +37,13 @@ function aim(P, dx, dy, type) { const r = rangeOf(P, type), d = hyp(dx, dy), s =
 const gauss = R => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(6.283 * R());
 function throwTo(P, x, y, type) {
   if (P.phase !== 'live' || P.o.call === 'run') return false; const q = P.qb, dist = hyp(x - q.x, y - q.y), e = (.22 + clamp((88 - P.o.qb) / 60, 0, .8) + dist * .012) * TYPES[type].err, s = spec(P, type, dist);
-  P.ball = { x0: q.x, y0: q.y, x1: x + gauss(P.R) * e, y1: y + gauss(P.R) * e, t: 0, T: s.T, pk: s.pk, type, x: q.x, y: q.y, z: 2, seen: new Set() }; P.phase = 'air';
+  P.ball = { x0: q.x, y0: q.y, x1: x + gauss(P.R) * e, y1: y + gauss(P.R) * e, t: 0, T: s.T, pk: s.pk, type, x: q.x, y: q.y, z: 2, seen: new Set() }; P.phase = 'air'; if (P.D.some(d => d.free && P.t > d.free && hyp(q.x - d.x, q.y - d.y) < 2)) P.hit = 1;
   // The receiver who can best reach the ball goes and gets it.
   let best = null, bd = 9; for (const r of P.rec) { const px = r.x + r.vx * s.T, py = r.y + r.vy * s.T, need = hyp(P.ball.x1 - r.x, P.ball.y1 - r.y) / s.T, g = hyp(P.ball.x1 - px, P.ball.y1 - py) + Math.max(0, need - r.sp) * 1.5; if (g < bd) { bd = g; best = r; } }
   P.tgt = best; for (const d of P.D) d.react = .22 + P.R() * .22 - P.o.lvl * .012; return true;
 }
 function move(P, e, dx, dy, sp, turn) { const l = hyp(dx, dy) || 1, k = Math.min(1, turn * DT), s = l < .25 ? 0 : sp; e.vx += (dx / l * s - e.vx) * k; e.vy += (dy / l * s - e.vy) * k; e.x += e.vx * DT; e.y = clamp(e.y + e.vy * DT, .3, WIDE - .3); }
-function finish(P, r, extra) { P.phase = 'end'; P.out = Object.assign({ r, y: 0, to: 0 }, extra); }
+function finish(P, r, extra) { P.phase = 'end'; P.out = Object.assign({ r, y: 0, to: 0, hit: P.hit || 0 }, extra); }
 function carry(P, e, k) { P.car = e; P.phase = 'run'; P.imm = Math.max(P.imm, k || .12); e.stop = 0; P.t2 = 0; }
 function down(P, note) { const c = P.car, y = Math.round(c.x - P.los); finish(P, P.o.call, { y, who: c.k, note }); }
 function act(P, a) { // up | down | dive, only with the ball
