@@ -48,7 +48,9 @@ function sheet(fr, kit, glow) {
 }
 // One sprite pixel is one pixel of whatever g is scaled to. x, y is the spot between the feet.
 // The head dips when the legs pass each other, and a man with the ball runs lower and leaning in.
-for (const k of ['r0', 'b0', 'b1', 'b2']) { const a = F[k]; a.splice(8, 1); if (k === 'b0') a.splice(8, 1); if (k[0] === 'b') for (let i = 0; i < 4; i++) a[i] = '.' + a[i].slice(0, -1); }
+// c0-c2: the sprint with both hands out for the ball.
+for (let i = 0; i < 3; i++) F['c' + i] = [...F.cat.slice(0, 9), ...F['r' + i].slice(9)];
+for (const k of ['r0', 'c0', 'b0', 'b1', 'b2']) { const a = F[k]; a.splice(8, 1); if (k === 'b0') a.splice(8, 1); if (k[0] === 'b') for (let i = 0; i < 4; i++) a[i] = '.' + a[i].slice(0, -1); }
 function man(g, fr, x, y, kit, flip, glow) { const c = sheet(fr, kit, glow), w = c.width / 2, h = c.height; x = Math.round(x - w / 2); y = Math.round(y); const lo = F[fr].length < 9 ? 2 : 4; g.fillStyle = '#0000002e'; g.fillRect(x + lo, y - 1, w - lo * 2, 2); g.fillRect(x + lo + 1, y + 1, w - lo * 2 - 2, 1); g.drawImage(c, flip ? w : 0, 0, w, h, x, y - h + 1, w, h); }
 const kitOf = (t, home) => { const lum = h => parseInt(h.substr(1, 2), 16) * .3 + parseInt(h.substr(3, 2), 16) * .59 + parseInt(h.substr(5, 2), 16) * .11; return home ? { h: t.a, t: t.b, j: t.a, p: lum(t.b) > 90 ? t.b : '#e8e8e8', c: '#f1f1f1', d: lum(t.a) < 60 ? '#5a6070' : t.a, s: 0 } : { h: lum(t.a) > 215 ? t.b : t.a, t: '#ffffff', j: '#f4f4f4', p: '#f4f4f4', c: t.a, d: t.a, s: 0 }; };
 

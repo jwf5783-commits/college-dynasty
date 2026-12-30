@@ -74,7 +74,11 @@ function mkRoster(S, pres, full, yrs = 4) {
   if (full) { for (const p of POS) for (let i = 0; i < NEED[p]; i++) slots.push(p); slots.push(pick(S, ['WR', 'RB', 'QB', 'DL', 'LB', 'DB'])); }
   else { const some = (a, c) => { const f = pick(S, a); return a.filter(x => x === f || chance(S, c)); }; slots = ['QB', ...some(['WR', 'TE'], .45), ...some(['RB', 'OL'], .45), ...some(['DL', 'LB', 'DB'], .4), 'K']; }
   const ys = shuffle(S, slots.map((_, i) => 1 + i % yrs));
-  slots.forEach((p, i) => S.roster.push(mkPlayer(S, p, norm(S, pres + 6 - Math.max(0, pres - 78) * .3, 5), ys[i])));
+  // The better the school, the better the players. Every school also has a man or two well above the rest: one who can play now, and often a second, who may still be young.
+  // Smaller schools get a little more help across the board, so nobody starts with a whole team of scrubs.
+  const low = Math.max(0, 68 - pres), base = pres + 6 + low * .22 - Math.max(0, pres - 78) * .3, gap = clamp((104 - pres) / 40, .2, 1), up = {}, can = shuffle(S, slots.map((_, i) => i).filter(i => slots[i] !== 'K')), now = can.find(i => ys[i] > 1);
+  if (now !== undefined) up[now] = norm(S, 13 + low * .16, 2) * gap; if (chance(S, .6)) { const j = can.find(i => i !== now); if (j !== undefined) up[j] = norm(S, 10 + low * .1, 3) * gap; }
+  slots.forEach((p, i) => S.roster.push(mkPlayer(S, p, norm(S, base, 5.5) + (up[i] || 0), ys[i])));
   setMine(S);
 }
 const avail = p => !p.inj && !p.sus && !p.rs && !p.sit;
