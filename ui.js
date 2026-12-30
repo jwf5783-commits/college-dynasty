@@ -22,7 +22,7 @@ function fit() {
 const inset = z => { const l = IN.l * z, r = IN.r * z; return { l, r, t: IN.t * z, b: IN.b * z, tx: Math.round(Math.max(8, rot ? l + 3 : Math.min(l, 16))), rx: Math.round(rot ? Math.max(8, r) : Math.max(8, Math.min(r - (IN.g || 0) * z, 16)) + (IN.g || 0) * z) }; };
 const toStage = e => { const r = stage.getBoundingClientRect(); return rot ? { x: (e.clientY - r.top) / k, y: (r.right - e.clientX) / k } : { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
 // A preview career is never saved.
-const VER = 17, SHOWN = '13.1'; let quiet = 0, seenAt = 0, askT = 0;
+const VER = 18, SHOWN = '13.2'; let quiet = 0, seenAt = 0, askT = 0;
 // held: what the slot held when this copy of the game last read or wrote it. If it holds something else now, the career was played on in another tab, and the newest one always wins.
 let warned = 0, held = null, stale = 0, bk = ''; const save = () => { if (!S || S.demo || stale) return; const k = KEY(slot), t = JSON.stringify(S); if (behind()) return newer(); if (put(k, t) || slim() && put(k, t)) { held = t; warned = 0; return; } if (Date.now() - warned > 120e3) { warned = Date.now(); setTimeout(() => toast('THIS PHONE IS NOT LETTING THE GAME SAVE'), 0); } };
 const behind = () => { const t = get(KEY(slot)); return stale || t !== null && t !== held; }, slim = () => { for (let n = 1; n < 6; n++) put(KEY(n) + '-bak', null); return 1; };
