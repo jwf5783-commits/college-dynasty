@@ -4,9 +4,9 @@
 'use strict';
 // Balance: how fast tacklers close on a runner (dr) and on a man who caught a pass (dc), how late the defense reads a run (rd), the extra sprint on kickoffs (cv),
 // interception chances (pk1 at the catch, pk2 on a bad ball), and how slowly a man turns after a cut fools him (jt, rjt on kickoffs).
-// Throws: how wild a poor passer is (e1 yards at 13.5 yards, e0 how fast that shrinks on shorter throws, mx along the field, my across, mc how many times that at most), how near the ball must come down (cr), how far a man leaves his route for it (gp) and how fast (bu),
+// Throws: how wild a poor passer is (e1 yards at 13 yards, e0 how fast that shrinks on shorter throws, mx along the field, my across, mc how many times that at most), how near the ball must come down (cr), how far a man leaves his route for it (gp) and how fast (bu),
 // when the defense breaks on the ball (rx) and from how far (cl).
-const KN = { dr: .8, dc: .91, rd: .1, cv: -.2, pk1: .15, pk2: .17, cb: 1, jt: 2.4, rjt: 2.4, bx: 3.3, bs: .93, e0: 2.6, e1: 3.75, cl: .7, cr: 1.9, rx: .36, bu: 1.1, gp: 7, mx: .8, my: 2.1, mc: 1.4 };
+const KN = { dr: .8, dc: .91, rd: .1, cv: -.2, pk1: .15, pk2: .17, cb: 1, jt: 2.4, rjt: 2.4, bx: 3.3, bs: .93, e0: 2.6, e1: 3, cl: .7, cr: 1.9, rx: .36, bu: 1.1, gp: 7, mx: .8, my: 2.1, mc: 1.4 };
 // Running with the ball. A dodge is one quick step of dy field units in jt seconds, ready again after rc; bk, bt: the speed and length of a swipe back.
 // A runner starts to tire after tr yards and is ft slower fz yards later. pull: extra speed for each point of Speed above 75, once he is loose. ch, cr: how fast defenders chase after a catch and on a run in the open, cu: how far ahead they look to cut him off.
 // c0, ct: the share of that at the catch and how long until full chase. cj, lk: luck of one chaser and of the whole defense, so long runs happen to anybody. fr, fb: how close and in front a man must be for a dodge to fool him. rs: a run is in the open so many yards past the line.
