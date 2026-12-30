@@ -3,14 +3,22 @@
 'use strict';
 // Built-in made-up league: @conference|level|conference games. Level 0 = power, 1 = smaller FBS, 2 = FCS.
 // Teams: name | mascot | prestige | main colour | trim | state. Neighbouring pairs are rivals. A loaded team file uses the same format.
-const CONFS = ['Iron Coast|0', 'Heartland|0', 'Magnolia|0', 'Pacific Crest|0', 'High Desert|1', 'Granite|1'];
+const CONFS = ['Iron Coast|0', 'Heartland|0', 'Magnolia|0', 'Pacific Crest|0', 'High Desert|1', 'Granite|1', 'Timberline|2', 'Sandhills|2', 'Lantern|2', 'Low Country|2', 'North Shore|2', 'Red Clay|2', 'Millstone|2', 'Three Forks|2'];
 const RAW = [
 `Port Kessler|Stevedores|90|#b3202c|#f2f2f2;Lake Marrow|Herons|84|#1c4f9c|#f5c542;Fort Alder|Sentries|77|#2f5d3a|#e9e2c8;Bell Harbor|Foghorns|73|#e0672a|#1f2a44;Coldwater|Pike|69|#157f8c|#f4f4f4;Steelton|Rivets|66|#5b6470|#ffcf3a;Dunmore|Ferrymen|62|#6b2d73|#e8d9f0;Quay City|Gulls|59|#2c8ad1|#ffffff`,
 `Grand Prairie Tech|Combines|88|#d1a114|#23211c;Wheatland|Threshers|82|#8c2f1d|#f4dfb0;Bluestem|Bison|78|#27448f|#f0f0f0;Silo Springs|Roosters|72|#c9342f|#ffd95c;Cedar Fork|Badgers|68|#3f3f46|#e84b3c;Plainview|Twisters|65|#4f6f8f|#e8f1f7;Ogden Mills|Millers|61|#7a4a1e|#f7e7c4;Three Rivers|Otters|58|#1f7a6d|#f5b83d`,
 `Magnolia State|Hornets|92|#5a1230|#f0c14b;Bayou Verret|Gators|86|#1d6b45|#f28b30;Savannah Bluff|Admirals|80|#14305c|#d8dde6;Pine Hollow|Hounds|75|#a3341f|#f3ead7;Delta Union|Riverboats|70|#7d1f3f|#9fd3e6;Cypress|Cottonmouths|67|#3b5b2a|#efe9d0;Peach Tree|Bobcats|63|#ea7a55|#2d2a32;Gulf Tech|Tarpons|60|#0f8a9d|#fbd34d`,
 `Redwood|Lumberjacks|89|#7a1f1f|#e7d8b1;Golden Bay|Sea Lions|83|#1f3f77|#f2b531;Cascadia|Orcas|79|#16423c|#c8f0e2;Mount Tolliver|Avalanche|74|#3769b0|#ffffff;San Amaro|Conquest|71|#c2371f|#ffcc4d;Willow Glen|Rainmakers|66|#4a7c59|#dff0d8;Vista Del Sur|Surfers|62|#eb8f1c|#17527a;Tidewater Poly|Crabs|58|#c74433|#f7efe3`,
 `Mesa Verde A&T|Scorpions|64|#a8431c|#f5dfb5;Dry Lake|Coyotes|60|#8a6d3b|#fff3d1;Copper Basin|Miners|57|#b5622d|#26313a;Sagebrush|Mustangs|54|#5e7d5a|#f2efe1;Cactus Flats|Roadrunners|51|#2f7f86|#ffb347;Silver Wash|Prospectors|49|#66707a|#ffffff;Canyon Rim|Condors|46|#7b2e2a|#f0c9a0;Alkali|Sidewinders|44|#9b8b1f|#1e1e1e`,
-`Granite State Poly|Rams|62|#33425b|#e6e9ee;Maple Ridge|Moose|59|#9e2b25|#f2e6cf;Whitfield|Minutemen|56|#1e3d73|#d9b44a;Northfield Falls|Loons|53|#245c5a|#f4f4f4;Harrow|Ravens|50|#3b2a4f|#d6c7ea;Birchmont|Beavers|48|#6d4a2f|#cfe3c4;Penobscot Bay|Lobsters|45|#cf3a2b|#fbeedb;Ashford|Colonials|43|#4b6a88|#f7d774`];
+`Granite State Poly|Rams|62|#33425b|#e6e9ee;Maple Ridge|Moose|59|#9e2b25|#f2e6cf;Whitfield|Minutemen|56|#1e3d73|#d9b44a;Northfield Falls|Loons|53|#245c5a|#f4f4f4;Harrow|Ravens|50|#3b2a4f|#d6c7ea;Birchmont|Beavers|48|#6d4a2f|#cfe3c4;Penobscot Bay|Lobsters|45|#cf3a2b|#fbeedb;Ashford|Colonials|43|#4b6a88|#f7d774`,
+`Bitter Creek|Trappers|60|#4a3222|#e9c46a;Snowline State|Wolves|53|#2b4c6f|#eaf4fb;Elk Hollow|Buglers|50|#6e3b1f|#f1e3c6;Fir Crossing|Loggers|47|#1f5135|#f2c14e;Lookout Pass|Rangers|45|#8b2e2e|#e7e2d3;Hailstone|Ice Hawks|42|#3a86b7|#ffffff;Kettle Falls|Kingfishers|39|#1b5e7a|#f58a3c;Thimble Rock|Climbers|36|#5d5a66|#f7d154`,
+`Dusty Plains|Wranglers|59|#9a5a1c|#fff0cf;Buffalo Wells|Stampede|54|#3a2a1e|#e05a33;Windmill Tech|Gales|51|#2f6db0|#f4f4f4;Long Furrow|Plowmen|48|#3f6b2a|#f6e27a;Meadowlark|Larks|45|#d9a514|#2a2a2a;Grain Valley|Harvesters|43|#a83a1e|#f5deb0;Sod House|Homesteaders|40|#6b5a34|#e8efe0;Amber Fields|Pheasants|37|#b8691b|#274b3a`,
+`Candlewick|Lamplighters|57|#26324f|#ffcf5a;Old Wharf|Whalers|52|#17404f|#d9e7ec;Saltbox|Clippers|49|#2d5fa3|#f6efe0;Bellwether|Knights|47|#4b2458|#e3d3ea;Stone Chapel|Monks|44|#6a4a36|#efe4d2;Covered Bridge|Drovers|42|#a12b2b|#f3f3f3;Hearthside|Foxes|39|#c8551f|#2b2622;Inkwell|Scribes|36|#1d1d2b|#9fc3e8`,
+`Spanish Moss|Egrets|58|#3c6e57|#f7f3e3;Marsh Island|Pelicans|53|#1d6fa0|#f6c667;Oyster Point|Shuckers|50|#5c6f7b|#ffd9c2;Tidal Creek|Skippers|47|#0f4c5c|#f2f2f2;Live Oak|Squirrels|45|#6d4b2a|#c9e0a5;Brackish Bay|Stingrays|43|#264f7d|#7fe0d2;Sandbar|Pirates|40|#1f1f24|#e6c98f;Cape Sorrow|Wreckers|37|#7b2140|#d7dbe0`,
+`Ore Dock|Haulers|60|#7d2b1a|#d8d8d8;Frost Lake|Walleyes|54|#1f6f6b|#e9f7c8;Muskeg|Muskrats|51|#553a28|#9ed0b0;Birch Bay|Voyageurs|48|#c23b3b|#fbf7ec;Thunder Cove|Storm|46|#3d3f8f|#ffe14d;Whitecap|Breakers|43|#2a7fc4|#ffffff;Lone Buoy|Lightkeepers|40|#d5472c|#1f2b45;Icehouse|Sled Dogs|37|#46617a|#dff3ff`,
+`Brickyard Tech|Masons|59|#a63d24|#f1e6dc;Loomis Mill|Weavers|54|#37407a|#f0d9a8;Kudzu Valley|Vipers|51|#2c7a35|#1b1b1b;Sweetwater|Fiddlers|48|#c98a1b|#4a1f2d;Hickory Gap|Axemen|46|#5a2d1a|#e8b04a;Possum Trot|Possums|43|#6f6f78|#f7b7c5;Muscadine|Vintners|40|#5b1f57|#cfe08a;Clay Hollow|Potters|36|#b5532e|#fbe9d7`,
+`Furnace Hill|Smelters|61|#2a2a2e|#ff7a2f;Coal Run|Canaries|55|#e0b51c|#17171a;River Bend Tech|Tugboats|52|#155a8a|#f5f0e1;Gristmill|Grinders|49|#7a6a52|#fff6df;Canal City|Bargemen|46|#1f5c48|#e9d27c;Tollgate|Highwaymen|44|#3b1f2b|#d9c3a0;Glassworks|Sparks|41|#0e8f8a|#fff3b8;Whistle Stop|Conductors|37|#2c3e6b|#e85d4a`,
+`Painted Mesa|Firebirds|57|#c13d1b|#ffc94a;Salt Flat State|Flyers|52|#6c7a8c|#ffffff;Juniper|Hares|50|#3e6b5c|#efdcc0;Tumbleweed Tech|Drifters|48|#a98142|#3a2415;Rattler Gulch|Rattlers|45|#59702a|#f3e6b3;Ghost Town|Phantoms|42|#3a3350|#e6e1f5;Adobe Wells|Javelinas|39|#a14f33|#8fd0cf;Echo Canyon|Echoes|35|#7a2f55|#f6d9a6`];
 const POS = ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'DB', 'K'];
 const NEED = { QB: 1, RB: 1, WR: 2, TE: 1, OL: 1, DL: 1, LB: 1, DB: 1, K: 1 };
 const CAP = 12, WEEKS = 13, BYE = 6, GPA_MIN = 2.0, GPA_BACK = 2.2, POSS = 5;
@@ -1472,7 +1480,7 @@ function upgrade(S) {
   return S;
 }
 function old1(S) {
-  const d = parse(PACK); S.v = 2; S.confs = d.confs; S.ch = []; S.ach = {}; S.simd = 0; S.teams.forEach((t, i) => { t.lv = d.confs[t.conf].l; t.base = d.teams[i].pres; t.rv = i ^ 1; t.st = ''; }); S.tut = S.tut || [];
+  const d = parse(PACK); S.v = 2; S.confs = d.confs.slice(0, 1 + Math.max(...S.teams.map(t => t.conf))); S.ch = []; S.ach = {}; S.simd = 0; S.teams.forEach((t, i) => { t.lv = d.confs[t.conf].l; t.base = d.teams[i].pres; t.rv = i ^ 1; t.st = ''; }); S.tut = S.tut || [];
   for (const h of S.hist) { h.rw = h.w; h.rl = h.l; h.cn = ''; h.lv = 0; h.out = h.title ? 'National champions' : h.po ? 'Playoff' : h.bowl !== undefined ? h.bowl ? 'Bowl win' : 'Bowl loss' : 'No postseason'; }
   S.po = null; S.g = null; S.ev = null; if (['pre', 'week', 'post'].includes(S.phase)) { for (const p of S.roster) { p.gp = 0; p.st = {}; p.pst = {}; } preseason(S); } else { rank(S); S.board.forEach(r => { r.tops = [[r.rv, r.ri]]; r.db = ''; }); S.po = { win: -1, champs: [], ccs: [], rounds: [], names: [], seeds: [], r: 0, n: 0, bowl: null }; S.invite = null; }
 }
