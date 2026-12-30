@@ -118,6 +118,22 @@ const H = {
     c => [`${c.T} beats ${c.O} in the ${c.BN}`, `The score was ${c.s}. The ${c.M} are ${c.rec}.`, `The postseason asks one question at a time. ${c.T} got this one right.`],
     c => [`The ${c.M} win on the big stage`, `${c.T} ${c.u}, ${c.O} ${c.v}.`, `The ${c.BN} had two good teams in it. The better one was ${c.T}.`],
     c => [`A good day for ${c.T}`, `The ${c.BN} is won, ${c.s}.`, `${c.O} was on the other side of it. ${c.T} fans who made the trip will not mind the drive.`, 1]],
+  gdw: [
+    c => [`${c.T} wins with everybody watching`, `The ${c.M} beat ${c.O} ${c.s} on ${c.GD}.`, `The trucks and the cameras are gone by Sunday. The win stays.`, 1],
+    c => [`A show, then a win`, `${c.T} ${c.u}, ${c.O} ${c.v}.`, `${c.GD} came for the biggest game of the week, and ${c.T} won it.`],
+    c => [`The biggest game goes to ${c.T}`, `${c.OR} is beaten ${c.s} ${c.at}.`, `${c.GD} set up its desk early in the morning. By the end of the day the ${c.M} were ${c.rec}.`],
+    c => [`${c.T} picks the right week`, `A ${c.s} win over ${c.O}, with the cameras in town.`, `Recruits all over the country had this one on, and the coaches know it.`],
+    c => [`A desk, three hosts and a win`, `The ${c.M} beat ${c.O}, ${c.s}.`, `The hosts of ${c.GD} had their say in the morning. ${c.T} had the last word.`, 1],
+    c => [`${c.T} beats ${c.O} on GameDay`, `The final score was ${c.s}.`, `Everybody talked about this game all week. Today they talk about ${c.T}.`],
+    c => [`Nobody picked ${c.T}`, `All three hosts were wrong. It ended ${c.s}.`, `Three people sat at the desk of ${c.GD}, and all three picked ${c.O}.`],
+    c => [`The hosts were wrong about ${c.T}`, `The ${c.M} beat ${c.O}, ${c.s}.`, `Not one pick on ${c.GD} went to ${c.T}. The players heard about it before kickoff.`]],
+  gdl: [
+    c => [`${c.T} loses with everybody watching`, `${c.O} wins ${c.v}-${c.u} on ${c.GD}.`, `It was the biggest stage of the week, and a long walk off it.`],
+    c => [`A long GameDay for ${c.T}`, `${c.O} ${c.v}, ${c.T} ${c.u}.`, `${c.GD} came for the biggest game of the week. ${c.O} won it.`],
+    c => [`${c.O} takes the big one`, `The ${c.M} lose ${c.v}-${c.u}.`, `The desk, the cameras and the signs were all there. So was ${c.O}.`, 1],
+    c => [`${c.T} falls short on GameDay`, `The final was ${c.v}-${c.u}.`, `The whole country was watching, and it saw ${c.O} win.`],
+    c => [`The cameras saw ${c.O} win`, `${c.T} lost the biggest game of the week, ${c.v}-${c.u}.`, `${c.GD} packs up on Sunday. The ${c.M} are ${c.rec} and get back to work.`],
+    c => [`Big day, wrong ending`, `${c.O} beats ${c.T}, ${c.v}-${c.u}.`, `There were signs, songs and three hosts at a desk. The scoreboard was the only part ${c.T} did not like.`, 1]],
   one: [
     c => [`${c.T} is No. 1`, `The ${c.M} are ranked first in the country.`, `There are ${c.many} teams in the ranking and ${c.T} is ahead of all of them.`],
     c => [`Nobody ahead of ${c.T}`, `The new ranking has the ${c.M} at the top.`, `The list came out and people here read only the first line.`, 1],
@@ -157,13 +173,13 @@ const H = {
 };
 const KIND = Object.keys(H);
 // Wordings that would not be true this time.
-const LIE = { rec: c => [...(c.own ? [2, 5] : []), ...(c.v < 100 ? [1] : [])], poty: c => /Player/.test(c.A) ? [4] : [], job: c => c.good ? [] : [4], upset: c => c.t.pres > c.o.pres ? [5] : [], shock: c => c.mr > 25 || c.t.pres < c.o.pres ? [4] : [], weak: c => c.n ? c.n > 4 ? [3, 4] : [] : [3, 4] };
+const LIE = { gdw: c => c.gx ? [0, 1, 2, 3, 4, 5] : [6, 7], rec: c => [...(c.own ? [2, 5] : []), ...(c.v < 100 ? [1] : [])], poty: c => /Player/.test(c.A) ? [4] : [], job: c => c.good ? [] : [4], upset: c => c.t.pres > c.o.pres ? [5] : [], shock: c => c.mr > 25 || c.t.pres < c.o.pres ? [4] : [], weak: c => c.n ? c.n > 4 ? [3, 4] : [] : [3, 4] };
 
 // Everything a page can say about this career right now. x: the game, or whatever the moment is about.
 function about(E, S, k, x) {
   const T = S.teams, t = T[S.me], o = x && x.opp !== undefined ? T[x.opp] : null, post = S.phase !== 'week' && S.phase !== 'pre', rk = i => post || !T[i].lr ? E.rankOf(S, i) : T[i].lr, mr = rk(S.me), or = o ? rk(o.id) : 999, no = r => r <= 25 ? 'No. ' + r + ' ' : '', name = S.coach && S.coach !== 'Coach' ? S.coach : '';
   return { t, o, mr, or, T: nm(t), M: t.m, rec: `${t.w}-${t.l}`, w: t.w, y: S.year, O: o ? nm(o) : '', OR: o ? no(or) + nm(o) : '', mk: mr <= 25 ? 'No. ' + mr : 'unranked', u: o ? x.us : 0, v: o ? x.them : 0, s: o ? `${x.us}-${x.them}` : '', at: !x || x.home === undefined || x.home === null ? 'on a neutral field' : x.home ? 'at home' : 'on the road',
-    CF: S.confs[t.conf].n.replace(/^Conference (\w+)$/, 'Conference $1'), nat: t.lv === 2 ? 'minor' : 'national', many: T.filter(z => (z.lv === 2) === (t.lv === 2)).length, among: t.lv === 2 ? 'among the smaller schools' : 'in the country', Co: name || 'its coach', Ch: name || 'the coach', Cn: name ? 'Coach ' + name : 'The coach' };
+    CF: S.confs[t.conf].n.replace(/^Conference (\w+)$/, 'Conference $1'), nat: t.lv === 2 ? 'minor' : 'national', many: T.filter(z => (z.lv === 2) === (t.lv === 2)).length, among: t.lv === 2 ? 'among the smaller schools' : 'in the country', GD: E.gdName(S), gx: !!(S.gdr && S.gdr.d), Co: name || 'its coach', Ch: name || 'the coach', Cn: name ? 'Coach ' + name : 'The coach' };
 }
 // The little box: [title, [left, right]...].
 const five = (E, S) => { const L = S.order || [], at = L.indexOf(S.me), l = L.slice(0, at > 4 ? 4 : 5).concat(at > 4 ? [S.me] : []); return ['The ranking', ...l.map(i => [`${E.rankOf(S, i)} ${nm(S.teams[i])}`, `${S.teams[i].w}-${S.teams[i].l}`])]; };
@@ -186,12 +202,12 @@ const sky = (S, x) => x && x.wx && x.wx.k !== 'clear' ? { rain: 'Rain', snow: 'S
 // Writes the page. Returns null when the moment has nothing true to say.
 function write(E, S, k, x = {}) {
   const c = about(E, S, k, x), T = S.teams, t = c.t, b = []; let box = null, pic = { k: 'win', t: S.me, o: x.opp }, cap = '', mood = 0;
-  const game = ['upset', 'shock', 'riv', 'bowl', 'one', 'run'].includes(k) || k === 'title' || k === 'conf' && x.opp !== undefined, m = game ? E.P(S, S.mvp) : null, line = m && m.lg ? did(m, m.lg) : '', hist = S.hist.filter(h => h.team === S.me);
+  const game = ['upset', 'shock', 'riv', 'bowl', 'one', 'run', 'gdw', 'gdl'].includes(k) || k === 'title' || k === 'conf' && x.opp !== undefined, m = game ? E.P(S, S.mvp) : null, line = m && m.lg ? did(m, m.lg) : '', hist = S.hist.filter(h => h.team === S.me);
   const star = () => { if (line) b.push(`${m.pos} ${m.n} ${line}.`); }, quote = l => { if (!m || !line) return; if (l === SAYW && (S.phase !== 'week' || S.week >= E.WEEKS)) l = SAYT; let z; for (let n = 0; n < l.length && (!z || all(S).slice(0, 6).some(p => p.b.some(q => q.startsWith(z)))); n++) z = `"${l[turn(S, l === SAYL ? 'sayl' : 'sayw', l.length)].slice(0, -1)},"`; b.push(`${z} ${last(m.n)} said.`); };
-  if (game) { if (line) { cap = `${m.pos} ${m.n} ${line}.`; pic = { k: { QB: 'throw', RB: 'run', WR: 'catch', TE: 'catch', K: 'kick' }[m.pos] || 'hit', t: S.me, o: x.opp }; } if (!cap || k !== 'shock' && hash(S.year, S.rt) % 3 === 0) { pic = { k: 'win', t: S.me, o: x.opp }; cap = `${c.T} players after the final whistle.`; } }
-  const move = () => { const now = E.rankOf(S, S.me); if (S.phase === 'week' && now <= 40 && c.mr < 900 && now !== c.mr) b.push(`${c.T}, ${c.rec}, goes from ${nth(c.mr)} to ${nth(now)} in the ranking.`); else b.push(`${c.T} is ${c.rec}.`); };
-  if (k === 'upset' || k === 'one' || k === 'run') { mood = 1; star(); move(); quote(SAYW); b.push(nextUp(E, S)); box = S.phase === 'week' && k !== 'one' ? table(E, S) : five(E, S); }
-  if (k === 'shock') { star(); move(); quote(SAYL); b.push(nextUp(E, S)); box = S.phase === 'week' ? table(E, S) : five(E, S); if (!line || hash(S.year, S.rt) % 3) { pic = { k: 'low', t: S.me, o: x.opp }; cap = `${c.T} on the field after the final whistle.`; } mood = -1; }
+  if (game) { if (line) { cap = `${m.pos} ${m.n} ${line}.`; pic = { k: { QB: 'throw', RB: 'run', WR: 'catch', TE: 'catch', K: 'kick' }[m.pos] || 'hit', t: S.me, o: x.opp }; } if (!cap || k !== 'shock' && k !== 'gdl' && hash(S.year, S.rt) % 3 === 0) { pic = { k: 'win', t: S.me, o: x.opp }; cap = `${c.T} players after the final whistle.`; } }
+  if (game && x.ot) b.push(x.ot > 1 ? `It took ${num(x.ot)} overtimes to settle it.` : 'It was settled in overtime.'); const move = () => { const now = E.rankOf(S, S.me); if (S.phase === 'week' && now <= 40 && c.mr < 900 && now !== c.mr) b.push(`${c.T}, ${c.rec}, goes from ${nth(c.mr)} to ${nth(now)} in the ranking.`); else b.push(`${c.T} is ${c.rec}.`); };
+  if (k === 'gdw' || k === 'upset' || k === 'one' || k === 'run') { mood = 1; star(); move(); quote(SAYW); b.push(nextUp(E, S)); box = S.phase === 'week' && k !== 'one' ? table(E, S) : five(E, S); }
+  if (k === 'shock' || k === 'gdl') { star(); move(); quote(SAYL); b.push(nextUp(E, S)); box = S.phase === 'week' ? table(E, S) : five(E, S); if (!line || hash(S.year, S.rt) % 3) { pic = { k: 'low', t: S.me, o: x.opp }; cap = `${c.T} on the field after the final whistle.`; } mood = -1; }
   if (k === 'riv') { mood = 1; star(); const rt = E.rivalry && E.rivalry(S); if (rt && rt.now && rt.mine) b.push(`${rt.n} ${rt.was ? 'stays at' : 'goes to'} ${c.T}.`); b.push(`${c.Cn} is now ${S.tot.riv[0]}-${S.tot.riv[1]} in rivalry games.`); quote(SAYT); if (hist.length && hist[0].y === S.year - 1 && t.rv === S.rival) b.push(`Last year the game went to ${hist[0].riv ? c.T : c.O}.`); box = table(E, S); }
   if (k === 'bowl') { mood = 1; c.BN = x.big.n; pic = { k: 'cup', t: S.me, cup: 'bowl', n: x.big.n }; cap = `The ${c.M} with the trophy.`; star(); quote(SAYT); b.push(nextUp(E, S) || `It was the last game of the season for ${c.T}.`); box = five(E, S); }
   if (k === 'title') {
@@ -271,7 +287,8 @@ function shockOf(E, S, x, c) {
 function note(E, S, k, x) {
   if (k === 'new') { snap(S); return S.year > 1 && S.hist[0] && S.hist[0].team === S.me && !(S.paper || []).some(p => p.y === S.year - 1 && /strong|weak/.test(p.k)) ? pitch(E, S, [['open', 45, {}]]) : null; } const t = S.teams[S.me], L = [];
   if (k === 'week' || k === 'post') {
-    const l = S.last; if (!l) return; const g = { opp: l.opp, us: l.us, them: l.them, win: l.win, big: l.big, home: x && x.home, wx: x && x.wx }, c = about(E, S, k, g); L.push(shockOf(E, S, g, c), broken(S, g));
+    const l = S.last; if (!l) return; const g = { opp: l.opp, us: l.us, them: l.them, win: l.win, big: l.big, home: x && x.home, wx: x && x.wx, ot: l.ot }, c = about(E, S, k, g); L.push(shockOf(E, S, g, c), broken(S, g));
+    if (k === 'week' && x && x.gd) L.push([l.win ? 'gdw' : 'gdl', l.win ? S.gdr && S.gdr.d ? 72 : 52 : 40, g]);
     if (k === 'week') { const r1 = E.rankOf(S, S.me) === 1; if (l.win && r1 && t.lr !== 1 && S.week > 3) L.push(['one', 74, g]); if (l.win && !t.l && [7, 10, 12].includes(t.w)) L.push(['run', { 7: 46, 10: 60, 12: 72 }[t.w], g]); if (l.win && S.week === E.WEEKS && l.opp === S.rival) L.push(['riv', 58, g]); const q = E.chase && S.week > 7 && S.week < E.WEEKS && !all(S).some(p => p.k === 'chase' && p.y === S.year) && E.chase(S); if (q && q.need > 0 && q.need < q.rec * .12) L.push(['chase', 47, { q }]); }
     else if (l.win && l.big && l.big.k !== 'cc' && l.big.k !== 'nat' && l.big.k !== 'min' && /bowl|classic/i.test(l.big.n)) L.push(['bowl', S.po.n - S.po.r === 1 ? 72 : l.big.k === 'ny' ? 66 : 62, g]);
     if (S.po && S.po.n && S.po.r >= S.po.n) return; // the final is told by 'year'
@@ -570,7 +587,7 @@ function draw(S, p, SW, btn, ready) {
   R(x0, y0, q.pw, q.ph, '#6f624c'); q.cap.forEach((l, i) => tx(l, x0, y0 + q.ph + 4 + i * 10)); if (q.low) { const m = x1 + q.lw / 2; R(x1, q.low, q.lw, .5); mid('OTHER SCORES', m, q.low + 5); q.oth.forEach((s, i) => mid(s, m, q.low + 16 + i * 10)); } else if (q.oth.length) { const y = y0 + q.ph + 6 + q.cap.length * 10; R(x0, y, q.pw, .5); tx('OTHER SCORES', x0, y + 4); q.oth.forEach((s, i) => tx(s, x0, y + 14 + i * 10)); }
   // where the folds cross the ink a little of it has flaked off
   g.fillStyle = '#e2d1a4'; for (let i = 0; i < 260; i++) { const v = r() < .4; g.fillRect((v ? fx + (r() - .5) * 3 : r() * W) * 2, (v ? r() * PH : fy + (r() - .5) * 3) * 2, 1 + r() * 2, 1); }
-  const A = root.Art, P = p.p || {}, ids = P.k === 'faces' ? P.ids : P.k === 'star' ? [P.id] : []; Promise.all([P.cup && A.cup ? load((() => { try { return A.cup(P.cup, 'gold', 96); } catch { return ''; } })()) : null, ...(P.k === 'coach' ? [load(A.face(777, '#1a1a1a', t.a, P.up ? 1 : undefined))] : ids.map(i => load(A.face(i, t.a, t.b))))]).then(([cup, ...f]) => { const im = { cup }; f.forEach((x, i) => im['f' + i] = x); const s = cv(q.pw * 2 - 2, q.ph * 2 - 2); scene(s.getContext('2d', { willReadFrequently: true }), s.width, s.height, S, P, im, lcg(sd + 7)); halftone(s, r); R(x0, y0, q.pw, q.ph); g.drawImage(s, Math.round(x0 * 2) + 1, Math.round(y0 * 2) + 1); g.save(); g.beginPath(); g.rect(x0 * 2, y0 * 2, q.pw * 2, q.ph * 2); g.clip(); fold(); fold(); g.restore(); }).catch(e => { api.err = e; }).then(() => ready && ready(c)); return c;
+  const A = root.Art, P = p.p || {}, ids = P.k === 'faces' ? P.ids : P.k === 'star' ? [P.id] : []; Promise.all([P.cup && A.cup ? load((() => { try { return A.cup(P.cup, 'gold', 96); } catch { return ''; } })()) : null, ...(P.k === 'coach' ? [load(A.hc(S.look, '#1a1a1a', t.a, P.up ? 1 : undefined, t.a, t.b))] : ids.map(i => load(A.face(i, t.a, t.b))))]).then(([cup, ...f]) => { const im = { cup }; f.forEach((x, i) => im['f' + i] = x); const s = cv(q.pw * 2 - 2, q.ph * 2 - 2); scene(s.getContext('2d', { willReadFrequently: true }), s.width, s.height, S, P, im, lcg(sd + 7)); halftone(s, r); R(x0, y0, q.pw, q.ph); g.drawImage(s, Math.round(x0 * 2) + 1, Math.round(y0 * 2) + 1); g.save(); g.beginPath(); g.rect(x0 * 2, y0 * 2, q.pw * 2, q.ph * 2); g.clip(); fold(); fold(); g.restore(); }).catch(e => { api.err = e; }).then(() => ready && ready(c)); return c;
 }
 const words = (S, p) => [mast(S.teams[p.t] || S.teams[0]), `Year ${p.y}, ${p.w}`, p.h, p.d, ...p.b, p.c].filter(Boolean).join('. ').replace(/\.\./g, '.');
 const api = { note, next, done, plan, draw, words, mast, all, fitHead, KIND, H, KEEP, PH, TX, HL, BL, err: null };

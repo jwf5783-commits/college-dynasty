@@ -4,14 +4,14 @@
 'use strict';
 // Balance: how fast tacklers close on a runner (dr) and on a man who caught a pass (dc), how late the defense reads a run (rd), the extra sprint on kickoffs (cv),
 // interception chances (pk1 at the catch, pk2 on a bad ball), and how slowly a man turns after a cut fools him (jt, rjt on kickoffs).
-// Throws: how wild a poor passer is (e1 yards at 13 yards, e0 how fast that shrinks on shorter throws, mx along the field, my across, mc how many times that at most), how near the ball must come down (cr), how far a man leaves his route for it (gp) and how fast (bu),
+// Throws (how sure they are: OFF and stray): how near the ball must come down (cr), how far a man leaves his route for it (gp) and how fast (bu),
 // when the defense breaks on the ball (rx) and from how far (cl).
-const KN = { dr: .8, dc: .91, rd: .1, cv: -.2, pk1: .15, pk2: .17, cb: 1, jt: 2.4, rjt: 2.4, bx: 3.3, bs: .93, e0: 2.6, e1: 3, cl: .7, cr: 1.9, rx: .36, bu: 1.1, gp: 7, mx: .8, my: 2.1, mc: 1.4 };
+const KN = { gl: .33, dr: .8, dc: .91, rd: .1, cv: -.2, pk1: .15, pk2: .17, cb: 1, jt: 2.4, rjt: 2.4, bx: 3.3, bs: .93, cl: .8, cr: 1.9, rx: .32, bu: 1.1, gp: 7, ps: .2, ph: .03 };
 // Running with the ball. A dodge is one quick step of dy field units in jt seconds, ready again after rc; bk, bt: the speed and length of a swipe back.
 // A runner starts to tire after tr yards and is ft slower fz yards later. pull: extra speed for each point of Speed above 75, once he is loose. ch, cr: how fast defenders chase after a catch and on a run in the open, cu: how far ahead they look to cut him off.
 // c0, ct: the share of that at the catch and how long until full chase. cj, lk: luck of one chaser and of the whole defense, so long runs happen to anybody. fr, fb: how close and in front a man must be for a dodge to fool him. rs: a run is in the open so many yards past the line.
 // sp: a receiver's speed with the ball. kf, kb: on a kickoff he tires less, and men he has passed chase harder. bn: men this close who come across at him run past a swipe back; it does not help against a man straight ahead or right behind. kn: how close a man on the kick team must be for a dodge to fool him, so that swiping blindly does not stop them all.
-const RUN = { dy: 2.1, jt: .17, rc: .62, bk: .5, bt: .38, tr: 27, fz: 25, ft: .1, sp: .93, pull: .018, ch: 1.1, cr: 1.12, cu: 1.6, cj: .1, lk: .11, c0: .55, ct: 1, fb: -.2, fr: 2.5, rs: 5, kf: .55, kb: .3, bn: 4.5, kn: 3 };
+const RUN = { dy: 2.1, jt: .17, rc: .62, bk: .5, bt: .38, tr: 27, fz: 25, ft: .1, sp: .93, pull: .024, ch: 1.1, cr: 1.12, cu: 1.6, cj: .1, lk: .11, c0: .94, ct: 1, fb: -.2, fr: 2.5, rs: 5, kf: .55, kb: .3, bn: 4.5, kn: 3 };
 const WIDE = 36, DT = 1 / 60, REACH = 2.35;
 // Routes are [downfield, toward the middle] steps from the receiver's start.
 const RT = { go: [[45, 0]], slant: [[2.6, 0], [13, 13]], hitch: [[6.1, 0], [4.9, 0]], out: [[6.1, 0], [6.4, -6]], post: [[10.4, 0], [26, 13]], corner: [[10.4, 1], [22.6, -5]], dig: [[9.5, 0], [9.9, 24]], cross: [[3.5, 0], [6.1, 26]], seam: [[45, 0]], flat: [[1.5, -.5], [2, -9]], swing: [[0, -8], [12, -9]], stop: [[5, 1], [4.6, 1]], leak: [[3, 0], [9, 3]] };
@@ -60,8 +60,33 @@ const flat = (dx, dy) => hyp(dx, dy * .475), glide = (T, u) => (1 - Math.exp(-1.
 // It is measured from the spot he throws from, so dropping back from under center does not move it.
 const stand = P => P.uc ? P.los - 5 : P.qb.x;
 function aim(P, dx, dy, type) { const r = rangeOf(P, type), d = hyp(dx, dy), s = d > r ? r / d : 1; return blow(P, { x: stand(P) + dx * s, y: P.qb.y + dy * s, d: Math.min(d, r), max: d >= r }, type); }
-// How far off a throw lands, in yards: almost nothing for a great passer or a short throw, a lot for a poor one throwing deep.
-const miss = (P, dist, type) => (.12 + dist * .008 + clamp((98 - P.o.qb) / 48, 0, 1.2) * KN.e1 * (Math.min(1, dist / 13) ** KN.e0 + Math.max(0, dist - 13) * .04)) * TYPES[type].err;
+// A throw lands where it was aimed, give or take half a yard. Now and then one gets away from him, and then it is clearly a bad ball that everybody can see, and P.bad says why.
+// OFF: the chance of that, in percent, for a 50 passer with nobody near him, by the yards on the screen. It shrinks to almost nothing for a 98. The marker shows it while you aim.
+const OFF = [[0, 1], [8, 8], [14, 25], [25, 38], [40, 50]], lack = v => clamp((98 - v) / 48, 0, 1.15) ** 1.5;
+function risk(P, dist, type) {
+  let i = 1; while (i < OFF.length - 1 && dist > OFF[i][0]) i++; const [a, p] = OFF[i - 1], [b, q] = OFF[i];
+  return (.003 + dist * .0004 + (p + (q - p) * clamp((dist - a) / (b - a), 0, 1)) / 100 * lack(P.o.qb)) * TYPES[type].err + gust(P, dist, type);
+}
+// The share of that which is the wind's: high, long throws only.
+const gust = (P, dist, type) => type === 'bul' || !wxp(P, 'wind') ? 0 : Math.abs(P.o.wx.w) * .008 * clamp((dist - 12) / 12, 0, 1);
+// What the rush does to a throw: a man all over him counts as a hit, one a step away as a rushed throw. Poise helps.
+function heat(P) {
+  const q = P.qb, L = P.D.filter(d => d.free && P.t > d.free), z = lack(P.o.poise || P.o.qb); if (L.some(d => hyp(q.x - d.x, q.y - d.y) < 2)) return { k: 'hit', p: .05 + .15 * z };
+  const n = Math.min(99, ...L.map(d => flat(q.x - d.x, q.y - d.y))); return { k: 'rushed', p: clamp(3.4 - n, 0, 1) * (.02 + .09 * z) };
+}
+// How far from the aim this one comes down: [along the field, across it]. For a bad ball it also names the reason.
+function stray(P, x, y, type) {
+  const { R, qb: q } = P, d = flat(x - q.x, y - q.y) || 1, u = (x - q.x) / d, v = (y - q.y) * AR / d, a = risk(P, d, type), h = heat(P), z = 1 - R(), e = .1 + .48 * lack(P.o.qb) * Math.min(1.2, d / 15); P.bad = undefined;
+  if (z >= a + h.p) return [wild(R, e), wild(R, e) / AR];
+  const m = clamp(2.8 + d * .11 + R() * 1.3, 3, 6), k = R(), g = gust(P, d, type); if (z >= h.p && z < h.p + g) { P.bad = 'wind'; return [Math.sign(P.o.wx.w) * m, 0]; }
+  const wide = k > .7, long = !wide && !(z < h.p && h.k === 'hit') && (k < .48 || d < 7) && d + m < Math.max(rangeOf(P, type), 14) * 1.12, s = wide ? (R() < .5 ? -1 : 1) * Math.min(4.2, m * .85) : 0, l = wide ? 0 : long ? m : -Math.min(m, d * .6), o = [l * u - s * v, (l * v + s * u) / AR, long && type === 'bul' ? 1.4 : 0]; // a bullet that is long also sails over his head, or he would simply catch it on the way
+  P.bad = z < h.p ? h.k : wide ? side(P, x, y, type, o) : long ? 'long' : 'short'; return o;
+}
+// A ball that is wide of a running man is behind him or too far in front.
+function side(P, x, y, type, o) {
+  const T = spec(P, type, flat(x - P.qb.x, y - P.qb.y)).T; let r = null, m = 6; for (const e of P.rec) { const [a, b] = ahead(e, T), g = flat(a - x, b - y); if (g < m) { m = g; r = e; } }
+  const w = r ? hyp(r.vx, r.vy * AR) : 0, c = w > 2 ? (o[0] * r.vx + o[1] * AR * r.vy * AR) / w / hyp(o[0], o[1] * AR) : 0; return c < -.6 ? 'behind' : c > .6 ? 'lead' : 'wide';
+}
 // Where a man's own route will have taken him t seconds from now.
 function ahead(r, t) { let x = r.x, y = r.y, l = r.sp * t; for (let i = r.i; i < r.path.length; i++) { const dx = r.path[i][0] - x, dy = r.path[i][1] - y, d = hyp(dx, dy * AR); if (d >= l) return [x + dx * l / d, y + dy * l / d]; x += dx; y += dy; l -= d; } return r.stop || !r.path.length ? [x, y] : [x + r.vx * l / r.sp, clamp(y + r.vy * l / r.sp, 1.2, WIDE - 1.2)]; }
 // The best place for this man to meet the ball: anywhere on its path where it is low enough to catch. g: how far that is off his route.
@@ -71,19 +96,20 @@ function tightOn(P, r) { const v = hyp(r.vx, r.vy * AR); let o = 9; for (const d
 // How close the ball came to him since the last step.
 function passes(x, y, b, r) { const u = b.x - x, v = (b.y - y) * AR, p = r.x - x, q = (r.y - y) * AR, k = clamp((p * u + q * v) / (u * u + v * v || 1), 0, 1); return hyp(p - u * k, q - v * k); }
 const gauss = R => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(6.283 * R());
-// A miss has a limit: even the worst passer never throws to the other side of the field.
-const wild = (R, e) => clamp(gauss(R), -KN.mc, KN.mc) * e;
+const wild = (R, e) => clamp(gauss(R), -1.4, 1.4) * e;
 function throwTo(P, x, y, type) {
-  if (P.phase !== 'live' || P.o.call === 'run') return false; const q = P.qb, e = miss(P, flat(x - q.x, y - q.y), type), s = spec(P, type, flat(x - q.x, y - q.y));
-  P.ball = { x0: q.x, y0: q.y, x1: x + wild(P.R, e * KN.mx), y1: y + wild(P.R, e * KN.my), t: 0, T: s.T, pk: s.pk, type, x: q.x, y: q.y, z: 2, seen: new Set() }; P.phase = 'air'; q.vx = 0; P.air = hyp(P.ball.x1 - q.x, P.ball.y1 - q.y); if (P.D.some(d => d.free && P.t > d.free && hyp(q.x - d.x, q.y - d.y) < 2)) P.hit = 1;
+  if (P.phase !== 'live' || P.o.call === 'run') return false; const q = P.qb, e = stray(P, x, y, type), s = spec(P, type, flat(x + e[0] - q.x, y + e[1] - q.y)); s.pk += e[2] || 0;
+  P.ball = { x0: q.x, y0: q.y, x1: x + e[0], y1: y + e[1], t: 0, T: s.T, pk: s.pk, type, x: q.x, y: q.y, z: 2, seen: new Set() }; P.phase = 'air'; q.vx = 0; P.air = hyp(P.ball.x1 - q.x, P.ball.y1 - q.y); if (P.D.some(d => d.free && P.t > d.free && hyp(q.x - d.x, q.y - d.y) < 2)) P.hit = 1;
   // The receiver who can best reach the ball goes and gets it. Good hands go far off their route for it, others stay close to theirs.
   let best = null, bd = 12; P.mt = null; for (const r of P.rec) { const m = meet(P.ball, r); if (m.g < bd && m.g < clamp(KN.gp + (r.ca - 50) * .1, 4, 11)) { bd = m.g; best = r; P.mt = m; } }
   P.tgt = best; for (const d of P.D) d.react = KN.rx + P.R() * .22 - P.o.lvl * .012; return true;
 }
+// How much faster the men in coverage are until the ball is caught, in yards a second, more so on the harder levels.
+const grip = o => KN.ps + (o.hard ?? o.lvl) * KN.ph;
 function move(P, e, dx, dy, sp, turn) { const l = hyp(dx, dy * AR) || 1, k = Math.min(1, turn * DT * (e.role ? 1 : P.ice || 1)), s = l < .25 ? 0 : sp; e.vx += (dx / l * s - e.vx) * k; e.vy += (dy / l * s - e.vy) * k; e.x += e.vx * DT; e.y = clamp(e.y + e.vy * DT, .3, WIDE - .3); stride(e); }
 // Legs turn over at nearly the same rate at any speed: one full cycle takes about a third of a second on screen.
 function stride(e) { const v = hyp(e.vx, e.vy * AR); e.ph = (e.ph || 0) + (v < .9 ? 0 : 5.68) * DT; }
-function finish(P, r, extra) { P.phase = 'end'; P.out = Object.assign({ r, y: 0, to: 0, hit: P.hit || 0 }, extra); }
+function finish(P, r, extra) { P.phase = 'end'; P.out = Object.assign({ r, y: 0, to: 0, hit: P.hit || 0, bad: P.bad }, extra); }
 function carry(P, e, k) { P.car = e; P.phase = 'run'; P.imm = Math.max(P.imm, k || .12); e.stop = 0; e.sy = 0; P.t2 = 0; }
 function down(P, note) { const c = P.car, y = Math.min(99 - P.los, Math.round(c.x - P.los)); finish(P, P.o.call, { y, who: c.k, note }); }
 function act(P, a) { // up | down | back | dive, only with the ball
@@ -147,7 +173,7 @@ function step(P) {
   if (run && P.phase === 'live') { const b = P.rec[3]; const k = P.t - (P.h0 || 0), T = .06 + Math.max(0, hyp(b.x - qb.x, (b.y - qb.y) * AR) - 1.5) * .02; b.vx = b.vy = 0; if (k > .2) P.toss = Math.min(1, (k - .2) / T); if (k > .2 + T) { P.toss = 0; carry(P, b, 0); } }
   for (const r of P.rec) { // routes, then chase a pass, then block
     if (r === P.car || run && r.k === 'rb') continue;
-    if (P.ball && r === P.tgt) { const b = P.ball, m = P.mt && P.mt.t > b.t ? P.mt : { x: b.x1, y: b.y1, t: b.T }, left = Math.max(.05, m.t - b.t), dx = m.x - r.x, dy = m.y - r.y, l = hyp(dx, dy * AR); if (b.t > .12) { move(P, r, dx, dy, Math.min(r.sp * KN.bu, l / left), 11); continue; } }
+    if (P.ball && r === P.tgt) { const b = P.ball, m = P.mt && P.mt.t > b.t ? P.mt : { x: b.x1, y: b.y1, t: b.T }, left = Math.max(.05, m.t - b.t), dx = m.x - r.x, dy = m.y - r.y, l = hyp(dx, dy * AR); if (b.t > (P.bad ? .3 : .12)) { move(P, r, dx, dy, Math.min(r.sp * KN.bu, l / left), 11); continue; } }
     if (P.phase === 'run') { const d = near(D, r.x, r.y); if (d.e) { move(P, r, d.e.x - r.x, d.e.y - r.y, r.sp * .8, 6); if (d.d < 1 && !d.e.blk && R() < .03) { d.e.blk = 1; d.e.stun = .5; } } continue; }
     const w = r.path[r.i]; if (!w) { r.vx *= .9; r.vy *= .9; continue; } const dx = w[0] - r.x, dy = w[1] - r.y; if (hyp(dx, dy) < .5) { r.i++; if (r.i >= r.path.length && !r.stop) r.path.push([r.x + r.vx * 4, clamp(r.y + r.vy * 4, 1.2, WIDE - 1.2)]); }
     move(P, r, dx, dy, r.sp * Math.min(1, .45 + P.t * 1.3), 9);
@@ -162,31 +188,36 @@ function step(P) {
   }
   const c = P.car; if (c && carrier(P)) return; if (c) P.saw = (P.saw || c.vx) + (c.vx - (P.saw || c.vx)) * (P.slow > 0 ? 0 : DT * 4);
   for (const d of D) { // defenders
-    if (d.stun > 0) { d.stun -= DT; d.vx *= .8; d.vy *= .8; continue; } let tx, ty, s = d.sp;
+    if (d.stun > 0) { d.stun -= DT; d.vx *= .8; d.vy *= .8; continue; } let tx, ty, s = d.sp + (c ? 0 : grip(o));
     if (c) { const blocked = d.free && P.t < d.free; if (blocked) { if (run && d.dp) move(P, d, P.los + 2.75 - d.dp * .85 + Math.sin(P.t * 5 + d.wob) * .2 - d.x, (c.y - d.y) * .4, 1.1, 5); else move(P, d, .2, (c.y - d.y) * .5, run ? .9 : .4, 5); } else { if (run && !d.free && P.t - (P.h0 || 0) < KN.rd + (d.role === 'fs' ? 1.35 : d.role === 'cb' ? 1.3 : 1.12 - (o.real === 'box' ? .4 : 0) + (o.real === 'shell' ? .15 : 0))) { s *= .25; } s *= run ? KN.dr + (RUN.cr - KN.dr) * clamp((c.x - P.los - RUN.rs) / 10, 0, 1) : RUN.c0 + (RUN.ch - RUN.c0) * Math.min(1, P.t2 / RUN.ct); s *= P.hunt * (d.ch || (d.ch = 1 + (R() - .5) * RUN.cj)); [tx, ty] = cutOff(P, d, c, s, RUN.cu); move(P, d, tx - d.x, ty - d.y, s, P.slow > 0 && hyp(c.x - d.x, (c.y - d.y) * AR) < RUN.bn ? .2 : P.cool > .3 && d.x > c.x - RUN.fb && hyp(c.x - d.x, (c.y - d.y) * AR) < RUN.fr ? KN.jt : 8); }
       if (hyp(c.x - d.x, c.y - d.y) < (blocked || P.slow > 0 ? .62 : .95) && P.imm <= 0 && !P.dive) { if (R() < clamp((blocked ? .6 : run ? .14 : .11) + (c.st - o.cover) / 180 - lvl * .004, .02, .6)) { d.stun = .85; P.imm = .12; P.brk = (P.brk || 0) + 1; } else { if (R() < .009 * (1 + wxp(P, 'rain') + wxp(P, 'snow') * .3) * (run && o.sec ? clamp(1 + (o.cover - o.sec) / 30, .35, 2) : 1)) return finish(P, o.call, { y: Math.min(99 - P.los, Math.round(c.x - P.los)), to: 1, spot: c.x, who: c.k }); P.by = d; return down(P, 'tackle'); } } continue; }
     if (d.role === 'dl' || d.role === 'bl' || d.role === 'ed') { if (P.t < d.free) { const g = Math.min(1, P.t / d.free); if (d.role !== 'bl') { d.x += (P.los + .45 - g * d.dp + Math.sin(P.t * 5 + d.wob) * .15 - d.x) * Math.min(1, DT * 9); d.y += ((qb.y + (d.hy - qb.y) * (1 - g * .42) - d.y) * 2.2 + Math.cos(P.t * 3.3 + d.wob) * .6) * DT; } else move(P, d, P.los + .8 - d.x, 0, 2, 5); } else move(P, d, qb.x - d.x, qb.y - d.y, d.sp, 7); if (P.phase === 'live' && hyp(qb.x - d.x, qb.y - d.y) < 1) { P.by = d; return finish(P, 'sack', { y: Math.round(Math.min(-3, qb.x - P.los)) }); } continue; }
-    if (P.ball && P.ball.t > d.react) { const b = P.ball, dd = hyp(b.x1 - d.x, b.y1 - d.y); if (dd < 3.6 + (b.T - b.t) * d.sp * KN.cl) { move(P, d, b.x1 - d.x, b.y1 - d.y, d.sp, 8); continue; } }
+    if (P.ball && P.ball.t > d.react) { const b = P.ball, dd = hyp(b.x1 - d.x, b.y1 - d.y); if (dd < 3.6 + (b.T - b.t) * d.sp * KN.cl) { move(P, d, b.x1 - d.x, b.y1 - d.y, s, 8); continue; } }
     const deep = o.real === 'shell'; if (d.role === 'fs') { let m = null, bx = -1e9; for (const r of P.rec) { const sc = r.x + r.vx * .8 - Math.abs(r.y - d.y) * (deep ? 1.1 : .6); if (r.k !== 'rb' && sc > bx) { bx = sc; m = r; } } tx = Math.max(m.x + (deep ? 6.5 : 3.8), P.los + (deep ? 13 : 10)); ty = d.hy + (m.y - d.hy) * (deep ? .75 : .55); move(P, d, tx - d.x, ty - d.y, s, 4); continue; }
     if (d.m >= 0) { const r = P.rec[d.m]; d.tr.push([r.x, r.y, r.vx, r.vy]); const lag = Math.round(clamp((o.call === 'deep' ? .45 : o.call === 'pass' ? .425 : .4) - (o.cover - r.v) / 160 - lvl * .007, .1, .55) * 60), q = d.tr[Math.max(0, d.tr.length - 1 - lag)], cush = d.role === 'cb' ? (o.real === 'shell' ? 3.2 : o.real === 'box' ? .4 : 1.3) : 1; tx = q[0] + q[2] * lag / 60 * .8 + cush; ty = q[1] + q[3] * lag / 60 * .8 + (18 - q[1]) * .03; const beat = o.real === 'box' && r.x > P.los + KN.bx; if (!beat) tx = Math.max(tx, r.x + r.vx * .2 + 2.1 * KN.cb); if (P.t < .22) s *= .4; else if (beat) s *= KN.bs; else if (d.x < r.x + 1.6) s *= 1.12; move(P, d, tx - d.x, ty - d.y, s, 7); }
   }
   const b = P.ball; if (b && P.phase === 'air') {
     b.t += DT; const k = Math.min(1, b.t / b.T), p = glide(b.T, k), bx = b.x, by = b.y; b.x = b.x0 + (b.x1 - b.x0) * p; b.y = b.y0 + (b.y1 - b.y0) * p; b.z = high(b.pk, k);
     const hard = o.hard ?? lvl, jump = hard >= 3; /* the level as chosen: lvl is eased, and with it nobody would jump or intercept */ if (jump && !b.tip && b.z > 2.3 && b.z < 4) for (const d of D) if (!d.free && !d.hop && !(d.stun > 0) && hyp(d.x - b.x, d.y - b.y) < 1.6) d.hop = P.t; // on Extreme they jump, so they reach higher balls
-    if (b.t > .16 && k < .9 && b.z < (jump ? 3.05 : 2.7)) for (const d of D) if (!b.seen.has(d) && !d.free && hyp(d.x - b.x, d.y - b.y) < .85) { b.seen.add(d); const x = R(); if (x < .13 + hard * .005) return pick(P, d, 'lane'); if (x < .62) return tip(P, b); }
+    if (b.t > .16 && k < .9 && b.z < (jump ? 3.05 : 2.7)) for (const d of D) if (!b.seen.has(d) && !d.free && hyp(d.x - b.x, d.y - b.y) < .85) { b.seen.add(d); const x = R(); const p = theft(P, d, hard); if (x < p) return pick(P, d, 'lane'); if (x < Math.max(.62, p + .24)) return tip(P, b); }
     // Any receiver the ball passes through can catch it on the way, once it is low enough.
     let got = 0; if (!b.tip && b.t > .07 && k < 1 && b.z < REACH) for (const r of P.rec) if (!b.seen.has(r) && passes(bx, by, b, r) < .6) { b.seen.add(r); P.tgt = r; P.air = hyp(b.x - b.x0, b.y - b.y0); got = 1; break; }
-    if (k >= 1 || got) { const r = P.tgt, rd = r ? hyp(r.x - b.x, r.y - b.y) : 99, d = near(D.filter(z => !z.free), b.x, b.y); if (got ? Math.max(b.x, r.x) > 110 : b.y1 < 0 || b.y1 > WIDE || b.x1 > 110) return finish(P, 'inc', { note: 'oob' });
-      if (rd < KN.cr) { const tight = tightOn(P, r), lob = b.type === 'sky' ? (r.ca - o.cover) / 150 : 0; let p = .9 + (r.ca - 73) * .0041 - Math.max(0, rd - .9) * .22 - tight * (.42 - (r.ca - 75) / 250 - lob) - wxp(P, 'rain') * .06 - wxp(P, 'snow') * .025; if (b.tip) p *= .45; if (b.type === 'bul') p -= .04; else if (P.air < 9) p += .05; if (R() < clamp(p, .08, .985)) { if (rd > .7) { r.x = b.x; r.y = b.y; } P.ball = null; if (r.x >= 100) { P.car = r; return score(P); } carry(P, r, .12); return; }
+    if (k >= 1 || got) { const r = P.tgt, rd = r ? hyp(r.x - b.x, (r.y - b.y) * .7) : 99, d = near(D.filter(z => !z.free), b.x, b.y); if (got ? Math.max(b.x, r.x) > 110 : b.y1 < 0 || b.y1 > WIDE || b.x1 > 110) return finish(P, 'inc', { note: 'oob' });
+      if (rd < KN.cr) { const tight = tightOn(P, r), lob = b.type === 'sky' ? (r.ca - o.cover) / 150 : 0; let p = .94 + (r.ca - 73) * .0024 - Math.max(0, rd - .9) * .22 - tight * (.42 - (r.ca - 75) / 250 - lob) - (d.d < 3 ? clamp((o.los - 88) / 9, 0, 1) * KN.gl : 0) - wxp(P, 'rain') * .06 - wxp(P, 'snow') * .025; if (b.tip) p *= .45; if (b.type === 'bul') p -= .04; else if (P.air < 9) p += .05; if (R() < clamp(p, .08, .985)) { if (rd > .7) { r.x = b.x; r.y = b.y; } P.ball = null; if (r.x >= 100) { P.car = r; return score(P); } carry(P, r, .12); return; }
         if (R() < tight * (KN.pk1 + (o.cover - r.v) / 200 + hard * .01)) return pick(P, d.e, 'pick');
         if (tight > .3 && !b.tip) return tip(P, b);
         return finish(P, 'inc', { note: tight > .3 ? 'broken up' : 'dropped' }); }
-      if (d.d < 1.6 && R() < (KN.pk2 + hard * .008) * (b.tip ? .35 : 1)) return pick(P, d.e, 'pick'); return finish(P, 'inc', { note: b.tip ? 'tipped' : 'off target' }); }
+      if (d.d < 1.6 && R() < (KN.pk2 + hard * .008) * (b.tip ? .35 : 1)) return pick(P, d.e, 'pick'); return finish(P, 'inc', { note: b.tip ? 'tipped' : rd < 4 ? 'reach' : 'off target' }); }
   }
   if (P.t > 14 && !P.car) finish(P, 'inc', { note: 'whistle' }); else if (P.t > 40) down(P, 'whistle');
 }
 // A touched ball pops up and stays alive for half a second. Everyone close runs to where it will come down.
 function tip(P, b) { const l = hyp(b.x1 - b.x0, b.y1 - b.y0) || 1, x = b.x + (b.x1 - b.x0) / l * 1.1 + gauss(P.R) * .4, y = clamp(b.y + gauss(P.R) * 1.6, .5, WIDE - .5); P.ball = { x0: b.x, y0: b.y, x1: x, y1: y, t: 0, T: .42, pk: 1.7, type: 'tip', tip: 1, x: b.x, y: b.y, z: 1.9, seen: new Set(P.D) }; P.mt = null; P.air = hyp(x - P.qb.x, y - P.qb.y); P.tgt = near(P.rec, x, y).e; for (const d of P.D) d.react = .1; }
+// The chance that a defender in the lane keeps the ball: high when a bullet comes straight at his chest and he sees it, small when it only brushes his reach or he has not turned to it yet.
+function theft(P, d, hard) {
+  const b = P.ball, u = b.x1 - b.x0, v = (b.y1 - b.y0) * AR, l = hyp(u, v) || 1, off = Math.abs((d.x - b.x) * v - (d.y - b.y) * AR * u) / l, on = clamp((.5 - off) / .32, 0, 1), sees = b.t > d.react || hyp(d.vx, d.vy * AR) < 1.5 ? 1 : .5;
+  return (b.type === 'bul' ? .1 + .56 * on : .08 + .2 * on) * sees + hard * .005;
+}
 function pick(P, d, note) { const b = P.ball; d.x = b.x; d.y = b.y; P.ball = null; P.pk = d; P.pt = 0; P.pn = note; P.phase = 'ret'; }
 function runBack(P) { // the thief runs for the other end zone and everyone on offense chases him
   const p = P.pk, off = [...P.rec, ...P.ol, P.qb]; P.t += DT; P.pt += DT; const go = P.pt > .3, n = near(off.filter(e => !e.fell && e.x < p.x + 1), p.x, p.y), away = n.e && n.d < 5 ? (p.y >= n.e.y ? .5 : -.5) : 0;
@@ -198,6 +229,6 @@ function runBack(P) { // the thief runs for the other end zone and everyone on o
 }
 function score(P) { finish(P, P.o.call, { y: Math.ceil(100 - P.los), td: 1, who: P.car.k }); }
 function near(a, x, y) { let e = null, d = 99; for (const q of a) { const h = hyp(q.x - x, q.y - y); if (h < d) { d = h; e = q; } } return { e, d }; }
-const API = { RUN, KN, flat, glide, high, stand, ahead, kickReturn, rangeOf, WIDE, DT, SETS, TYPES, create, snap, handoff, step, throwTo, aim, spec, act, maxRange, near, KN };
+const API = { RUN, KN, flat, glide, high, stand, ahead, kickReturn, rangeOf, WIDE, DT, SETS, TYPES, create, snap, handoff, step, throwTo, aim, risk, spec, act, maxRange, near, KN };
 if (typeof module !== 'undefined') module.exports = API; else root.Play = API;
 })(typeof self !== 'undefined' ? self : this);
