@@ -142,7 +142,7 @@ function setMine(S) { numbers(S); const u = units(S), t = me(S); t.off = (u.run 
 
 /* ---------- career and season set-up ---------- */
 function newCareer(o) {
-  const pk = parse(o.pack || PACK), S = { v: 2, confs: pk.confs, ch: [], ach: {}, simd: 0, seed: (o.seed || Date.now()) | 0, nid: 1, coach: o.coach || 'Coach', dif: o.dif || 'ext', adapt: 0, year: 1, week: 0, phase: 'pre', d1: 1, me: o.team, teams: pk.teams, roster: [], news: [], cc: 8, fund: 0, rep: 0, sec: 60, tenure: 1,
+  const pk = parse(o.pack || PACK), S = { v: 2, confs: pk.confs, ch: [], ach: {}, simd: 0, seed: (o.seed || Date.now()) | 0, nid: 1, coach: o.coach || 'Coach', dif: o.dif || 'ext', adapt: 0, year: 1, week: 0, phase: 'pre', d1: 1, me: o.team, teams: pk.teams, roster: [], news: [], cc: 8, fund: 0, rep: 0, sec: 60, tenure: 1, qlen: 60, ck: 2,
     fans: 40, fcc: 0, fac: { train: 1, acad: 1, stad: 1 }, oc: null, dc: null, practice: 'mid', board: [], hist: [], legends: [], rec: {}, tot: { w: 0, l: 0, titles: 0, conf: 0, riv: [0, 0] }, slate: 'mid', hot: '', inv: {}, on: {}, led: {}, decl: [] };
   for (const t of S.teams) { t.off = clamp(norm(S, class1(t.pres), 3), 38, 97); t.def = clamp(norm(S, class1(t.pres), 3), 38, 97); }
   S.rep = Math.round(me(S).pres * .6); S.eco = 2; S.fund = Math.min(capOf(S), 60); S.led = { start: S.fund };
@@ -691,9 +691,11 @@ const wxLeg = (k, pos, s) => s ? k - 220 * .62 / 3844 * (2 * (117 - pos) * s + s
 /* ---------- game day ---------- */
 const LOOKS = { box: 'Loaded box', base: 'Balanced', shell: 'Deep shell' };
 const MATCH = { run: { box: -2.2, base: 0, shell: 2 }, short: { box: .06, base: 0, shell: .03 }, deep: { box: .13, base: 0, shell: -.13 } };
+// Seconds in a quarter, and what a play costs when nobody timed it. The clock runs only while the ball is live, for them as for you, so one minute holds about 12 plays. GL is the length of a game next to the usual one.
+const lenOf = S => S.qlen || 60, GL = S => lenOf(S) / 60, PLAY = 5;
 function startGame(S, opp, home, tag, big) {
   const o = S.teams[opp], u = setMine(S), D = dif(S), d = D.up + target(S), hf = home === null ? 0 : (home ? 1.5 + fx(S, 'stad') * .5 : -1.5), lo = rate(me(S)) - D.floor;
-  S.g = { opp, home, tag, us: 0, them: 0, q: 1, clk: S.qlen || 120, side: 'O', pos: 25, down: 1, togo: 10, log: [], over: 0, ot: 0, box: {}, u, oOff: Math.max(o.off + d, lo) - hf, oDef: Math.max(o.def + d, lo) - hf, fake: D.fake, kv: D.kick, lean: .35 + rnd(S) * .3, hf, tgt: target(S), big: big || null, wx: wxGame(S, opp, home, big) };
+  S.g = { opp, home, tag, us: 0, them: 0, q: 1, clk: lenOf(S), side: 'O', pos: 25, down: 1, togo: 10, log: [], over: 0, ot: 0, box: {}, u, oOff: Math.max(o.off + d, lo) - hf, oDef: Math.max(o.def + d, lo) - hf, fake: D.fake, kv: D.kick, lean: .35 + rnd(S) * .3, hf, tgt: target(S), big: big || null, wx: wxGame(S, opp, home, big) };
   S.g.dir = chance(S, .5) ? 1 : -1; S.g.recv = S.g.side = chance(S, .5) ? 'O' : 'D'; S.g.kr = S.g.side === 'O' ? 1 : 0; S.g.pl = Object.values(starters(S)).flat().map(p => p.id); newLook(S); gdStart(S); if (blackout(S) === 'on') S.g.blk = 1; pulse(S); return S.g;
 }
 // Injuries happen on contact, during the game. lv 1 is a knock, 2 is a real injury a player can still try to play on, 3 means they have to come out.
@@ -744,12 +746,12 @@ function mkHeis(S) {
   const L = S.ord[+(me(S).lv === 2)].filter(i => i !== S.me), C = []; for (let i = 0; i < 24; i++) { const pos = i < 13 ? 'QB' : i < 19 ? 'RB' : 'WR'; let t, n = 0; do t = L[Math.min(L.length - 1, Math.floor(Math.pow(rnd(S), 1.6) * 60))]; while (C.some(c => c.t === t && c.pos === pos) && n++ < 9); const id = S.nid, x = mkPlayer(S, pos, 80, ri(S, 2, 4)); C.push({ id, n: x.n, pos, yr: x.yr, t, q: norm(S, .5, .8), s: {}, g: 0 }); } S.hz = { y: S.year, c: C, was: [], lv: +(me(S).lv === 2) };
 }
 function heisWeek(S) { // brings every rival up to the number of games their team has played
-  if (!S.hz || S.hz.y !== S.year || S.hz.lv !== +(me(S).lv === 2)) mkHeis(S); const z = S.hz; if (z.win) return; z.was = z.now || []; const k = (S.qlen || 120) / 120, pos = v => Math.max(0, Math.round(v));
+  if (!S.hz || S.hz.y !== S.year || S.hz.lv !== +(me(S).lv === 2)) mkHeis(S); const z = S.hz; if (z.win) return; z.was = z.now || []; const k = GL(S), pos = v => Math.max(0, Math.round(v));
   for (const c of z.c) { const t = S.teams[c.t]; while (c.g < t.w + t.l) { c.g++; const o = {}, q = c.q; if (c.pos === 'QB') { o.pa = pos(norm(S, 21, 4) * k); o.pc = Math.min(o.pa, pos(o.pa * norm(S, .6 + q * .04, .06))); o.py = pos(o.pc * norm(S, 10.6 + q * 1.1, 1.6)); o.pt = pos(norm(S, 1.2 + q * .5, .9) * k); o.pi = pos(norm(S, .45 - q * .12, .6) * k); } else if (c.pos === 'RB') { o.ra = pos(norm(S, 14, 3) * k); o.ry = pos(o.ra * norm(S, 5.3 + q * .8, 1.2)); o.rt = pos(norm(S, .55 + q * .32, .65) * k); } else { o.cr = pos(norm(S, 5.6 + q * .7, 1.6) * k); o.cy = pos(o.cr * norm(S, 13 + q, 2.5)); o.ct = pos(norm(S, .45 + q * .28, .6) * k); } for (const s in o) c.s[s] = (c.s[s] || 0) + o[s]; } }
   z.now = heis(S).slice(0, 25).map(x => x.id); // the list as shown, so next week's moves are counted from it
 }
 function heis(S) { // everyone in the race, best first, with their share of the vote
-  const z = S.hz; if (!z) return []; if (z.fin) return z.fin; const k = (S.qlen || 120) / 120, worth = (s, g, pos, t) => { const v = x => s[x] || 0, n = t.w + t.l || 1, r = rankOf(S, t.id); return ((v('py') * .04 + v('pt') * 4 - v('pi') * 2 + (v('ry') + v('cy') + v('kr') * .3) * .1 + (v('rt') + v('ct') + v('kt')) * 6 + v('sk') * 6 + v('ic') * 8 + v('ff') * 6 + v('tt') * .8) / Math.max(1, g) / k * (PWT[pos] || 0) + (t.w / n - .5) * 12 + Math.max(0, 26 - r) / 25 * 4) * Math.min(1, .55 + g / 14); };
+  const z = S.hz; if (!z) return []; if (z.fin) return z.fin; const k = GL(S), worth = (s, g, pos, t) => { const v = x => s[x] || 0, n = t.w + t.l || 1, r = rankOf(S, t.id); return ((v('py') * .04 + v('pt') * 4 - v('pi') * 2 + (v('ry') + v('cy') + v('kr') * .3) * .1 + (v('rt') + v('ct') + v('kt')) * 6 + v('sk') * 6 + v('ic') * 8 + v('ff') * 6 + v('tt') * .8) / Math.max(1, g) / k * (PWT[pos] || 0) + (t.w / n - .5) * 12 + Math.max(0, 26 - r) / 25 * 4) * Math.min(1, .55 + g / 14); };
   const T = me(S), G = T.w + T.l, l = z.c.map(c => ({ id: c.id, n: c.n, pos: c.pos, yr: c.yr, t: c.t, s: c.s, v: worth(c.s, c.g, c.pos, S.teams[c.t]) })); if (G) for (const p of S.roster) if (PWT[p.pos] && !p.rs) { const g = (p.gp || 0) + (p.pg || 0); if (g) l.push({ id: p.id, n: p.n, pos: p.pos, yr: p.yr, t: S.me, s: p.st, mine: 1, v: worth(p.st, Math.max(g, G * .75), p.pos, T) }); }
   l.sort((a, b) => b.v - a.v); const top = l[0] ? l[0].v : 0, w = l.slice(0, 10).map(x => Math.exp((x.v - top) / 2.2)), sum = w.reduce((a, b) => a + b, 0); return l.map((x, i) => ({ ...x, pc: i < 10 ? Math.round(w[i] / sum * 100) : 0 }));
 }
@@ -822,11 +824,11 @@ function otWhy(g) {
   if (x.k !== y.k) return `${up(my(w))} ${nm[x.k]} beats ${my(foe(w))} ${nm[y.k]} ${at}.`;
   return x === b ? `Both score a touchdown. ${up(my(w))} ${x.p > 7 ? 'try for 2' : 'extra point'} wins it ${at}.` : `Both score a touchdown. ${up(my(foe(w)))} try after it fails ${at}.`;
 }
-// Runs the clock after a play and handles the end of each quarter.
-function tick(S, sec) {
-  const g = S.g; if (g.over) return; pulse(S); if (!g.ot) { g.clk -= sec; if (g.clk <= 0) { const len = S.qlen || 120; g.clk = 0; if (g.pat && tryOn(g)) return; g.pat = 0;
+// Runs the clock after a play and handles the end of each quarter. on: a drive of theirs goes on into the next quarter and takes the rest of its time there.
+function tick(S, sec, on) {
+  const g = S.g; if (g.over) return; pulse(S); if (!g.ot) { g.clk -= sec; if (g.clk <= 0) { const len = lenOf(S), rest = on && g.q % 2 ? -g.clk : 0; g.clk = 0; if (g.pat && tryOn(g)) return; g.pat = 0;
     if (g.q === 4) { if (g.us !== g.them) return over(S); g.ot = 1; g.kr = 0; g.half = false; g.side = chance(S, .5) ? 'O' : 'D'; g.pos = 75; g.down = 1; g.togo = 10; g.turned = 1; g.brk = 'Overtime'; tossOT(S); }
-    else { g.q++; if (g.q === 3) g.outs = 2; if (g.q === 3) for (const k in g.qw) { g.qw[k].t *= .5; g.qw[k].h *= .6; } g.clk = len; g.brk = g.q === 3 ? 'Half time' : `End of quarter ${g.q - 1}`; if (g.q === 3) { g.side = g.recv === 'O' ? 'D' : 'O'; g.pos = 25; g.down = 1; g.togo = 10; g.turned = 1; g.kr = g.side === 'O' ? 1 : 0; } } } }
+    else { g.q++; if (g.q === 3) for (const k in g.qw) { g.qw[k].t *= .5; g.qw[k].h *= .6; } g.clk = Math.max(PLAY, len - rest); g.brk = g.q === 3 ? 'Half time' : `End of quarter ${g.q - 1}`; if (g.q === 3) { g.side = g.recv === 'O' ? 'D' : 'O'; g.pos = 25; g.down = 1; g.togo = 10; g.turned = 1; g.kr = g.side === 'O' ? 1 : 0; } } } }
   if (g.side === 'O' && !g.over) newLook(S);
 }
 function over(S) { const g = S.g; low(g); g.over = 1; g.win = g.us > g.them ? 1 : 0; if (g.ot) g.why = otWhy(g); if ((g.hand || 0) >= 6) { const m = g.us - g.them; S.adapt = clamp((S.adapt || 0) + (m >= 14 ? 1.5 : m > 0 ? 1 : m > -14 ? -1 : -1.5), -4, 3); } }
@@ -835,27 +837,24 @@ function handOpts(S, c, set) { const g = S.g, s = starters(S), w = walkOf(S), ti
 // Kickoff returns. The receiver in the second spot runs them back; a simulated kickoff is a touchback at the 25.
 const returner = S => { const s = starters(S); return s.WR[1] || s.RB[0] || s.WR[0]; };
 function retOpts(S) { const g = S.g, p = returner(S), w = walkOf(S); return { ret: aval(p, 'Speed', w), pow: aval(p, p && p.pos === 'RB' ? 'Power' : 'Strength', w), fit: aval(p, 'Stamina', w), block: w * .5 + (starters(S).LB[0] ? starters(S).LB[0].ovr : w) * .5, cover: g.oDef, lvl: dif(S).lvl - EASE(S), wx: wxNow(g) }; }
-// out: { x, td, to } from the hands-on return, x being the yard line where it ended.
+// out: { x, td, to, sec } from the hands-on return, x being the yard line where it ended.
 function kickRet(S, out) {
   const g = S.g; if (!g || g.over || !g.kr) return null; g.kr = 0; const p = returner(S), n = p ? p.n : 'Walk-on', x = clamp(Math.round(out.x), 1, 99); if (!out.tb && (out.td || out.x > 0)) { const y = Math.max(0, Math.round((out.td ? 100 : x) - (out.x0 || 0))); add(S, p, 'kr', y); add(S, p, 'kn', 1); add(S, p, 'lq', y); setRec(S, 'lq.p', y, p); book2(S); S.ct.mq = Math.max(S.ct.mq || 0, y); } let txt;
   if (out.td) { g.us += 6; g.pat = 1; add(S, p, 'kt', 1); tick1(S, 'td'); g.tds = (g.tds || 0) + 1; flag(S, 'krtd'); txt = `Kick return touchdown! ${n} goes all the way.`; logp(g, txt, 2); endPoss(S, 'D', 25); }
   else if (out.tb || out.x <= 0) { g.pos = 25; g.down = 1; g.togo = 10; txt = 'Touchback. Your ball at the 25.'; logp(g, txt, 0); }
   else if (out.to) { add(S, p, 'fu', 1); g.lost = 1; txt = 'Fumble on the return! They recover.'; logp(g, txt, -1); endPoss(S, 'D', 100 - x); }
   else { g.pos = x; g.down = 1; g.togo = Math.min(10, 100 - x); txt = `${n} returns it to ${x > 50 ? 'their ' + (100 - x) : x === 50 ? 'midfield' : 'the ' + x}.`; logp(g, txt, x > 39 ? 1 : 0); }
-  if (!out.tb && !out.td && out.x > 0) ding(S, p, .008); tick(S, 5); return { txt };
+  if (!out.tb && !out.td && out.x > 0) ding(S, p, .008); tick(S, out.tb || out.x <= 0 && !out.td ? 0 : out.sec ? Math.ceil(out.sec) : PLAY); return { txt };
 }
 const low = g => { g.low = Math.min(g.low || 0, g.us - g.them); };
 const logp = (g, t, good) => { low(g); g.log.unshift({ t, good, s: `${g.us}-${g.them}` }); g.last = t; };
 // Called on offense. call: run | short | deep | fg | punt
 // ext is the outcome of a hands-on play: {r, y, to, spot, who, note}. Without it the engine rolls the result.
-// ext.sec is how long a hands-on play took. The rest of its clock runs off before the next snap, unless you call a timeout.
+// ext.sec is how long a hands-on play took on the clock. Nothing runs off between plays.
 function call(S, c, ext) {
-  const g = S.g; if (g) g.ro = 0; const x = callPlay(S, c, ext); if (!x || g.over) return x; const dead = x.r && (x.r.r === 'inc' || x.r.to), all = Math.max(ext && ext.sec ? Math.ceil(ext.sec) : 0, c === 'fg' ? 5 : c === 'punt' ? 8 : dead ? 5 : x.td ? 7 : ext && ext.note === 'oob' ? 7 : c === 'run' ? 15 : 12), part = ext && ext.sec && !dead && !x.td && ext.note !== 'oob' && g.side === 'O' && !g.ot ? Math.min(all, Math.max(1, Math.ceil(ext.sec))) : all, q = g.q;
-  tick(S, part); if (part < all && g.q === q && !g.over && !g.ot && g.clk > 0) g.ro = all - part; if (x.td && !ext) pat(S); if (c === 'fg' && x.ok) osDue(S, q); return x;
+  const g = S.g, x = callPlay(S, c, ext); if (!x || g.over) return x; const q = g.q; tick(S, c === 'fg' ? 3 : c === 'punt' ? 4 : ext && ext.sec ? Math.max(1, Math.ceil(ext.sec)) : PLAY);
+  if (x.td && !ext) pat(S); if (c === 'fg' && x.ok) osDue(S, q); return x;
 }
-const outs = g => g.outs === undefined ? 2 : g.outs;
-// Ends the wait between plays. used: how much of the runoff had already gone when you stopped the clock.
-function runoff(S, used) { const g = S.g, r = g.ro || 0; g.ro = 0; if (!r || g.over) return; if (used === undefined || outs(g) < 1) tick(S, r); else { g.outs = outs(g) - 1; if (used > 0) tick(S, Math.min(r, used)); } }
 // Why a throw missed, in a word or two. ext.bad comes from play.js; without it the ball went where it was aimed.
 const WHY = { long: 'Overthrown.', short: 'Underthrown.', behind: 'Thrown behind him.', lead: 'Too far in front.', wide: 'Thrown wide.', rushed: 'Rushed throw.', hit: 'Hit as he threw.', wind: 'The wind took it.' }, why = x => !x ? '' : x.to === 2 ? x.bad && WHY[x.bad] ? ' ' + WHY[x.bad] : '' : x.bad && /off|oob|reach/.test(x.note) ? WHY[x.bad] : { 'off target': 'Nobody there.', reach: 'Just out of reach.' }[x.note] || '';
 function callPlay(S, c, ext) {
@@ -878,9 +877,9 @@ function callPlay(S, c, ext) {
   return { c, from, to, r, td, txt };
 }
 // Called on defense: one call sets the whole drive. d: box | base | shell
-// How long their drive takes. It never eats a whole quarter. The screen counts down by the same number.
-const driveT = (S, n) => Math.min(n * 9 + 6, (S.qlen || 120) - 15);
-function defend(S, d) { const g = S.g; if (g && g.pat) pat(S); if (!g || g.over || g.side !== 'D') return null; g.os = g.tos = 0; if (g.tt) return theirShot(S); const them = g.them, left = g.clk, q = g.q, ot = g.ot, x = drive(S, d), st = starters(S), hit = [...st.DL, ...st.LB, ...st.DB], need = x.sec = driveT(S, x.n); if (!ot && q % 2 === 0 && need > left && g.them > them && !chance(S, left / need)) { g.them = them; x.pat = null; x.txt = 'They run out of time.'; g.log[0].t = x.txt; g.log[0].s = `${g.us}-${g.them}`; } if (!g.over) { if (hit.length) ding(S, pick(S, hit), .0011 * x.n * hit.length); tick(S, need); if (!ot && q === 4 && g.them > them) theirOs(S); } return x; }
+// How long their drive takes: as much for a play as yours do, and never a whole quarter. The screen counts down by the same number.
+const driveT = (S, n) => Math.min(n * PLAY, lenOf(S) - 15);
+function defend(S, d) { const g = S.g; if (g && g.pat) pat(S); if (!g || g.over || g.side !== 'D') return null; g.os = g.tos = 0; if (g.tt) return theirShot(S); const them = g.them, left = g.clk, q = g.q, ot = g.ot, x = drive(S, d), st = starters(S), hit = [...st.DL, ...st.LB, ...st.DB], need = x.sec = driveT(S, x.n); if (!ot && q % 2 === 0 && need > left && g.them > them && !chance(S, left / need)) { g.them = them; x.pat = null; x.txt = 'They run out of time.'; g.log[0].t = x.txt; g.log[0].s = `${g.us}-${g.them}`; } if (!g.over) { if (hit.length) ding(S, pick(S, hit), .0011 * x.n * hit.length); tick(S, need, 1); if (!ot && q === 4 && g.them > them) theirOs(S); } return x; }
 function drive(S, d) {
   const g = S.g; if (!g || g.over || g.side !== 'D') return null;
   let pos = g.pos, down = 1, togo = 10, n = 0, runs = 0, tr = null; const from = pos, off = { run: g.oOff, short: g.oOff, deep: g.oOff }, nz = noise(S), def = { rd: g.u.rd + nz, pd: g.u.pd + nz, hk: g.u.hk }, ds = starters(S), D7 = [...ds.DL, ...ds.LB, ...ds.LB, ...ds.DB]; let txt;
@@ -919,18 +918,18 @@ function theirTry(S, sec) {
 // The onside kick. g.os: you scored in the fourth quarter and still trail, so you may try one. g.tos: they just did, 1 kept the ball, 2 lost it.
 const osDue = (S, q) => { const g = S.g; if (q === 4 && !g.over && !g.ot && !g.pat && g.clk > 0 && g.side === 'D' && g.us < g.them) g.os = 1; };
 const onsideP = S => { const u = S.g.u, k = u.k || 60; return clamp(.1 + (k * .35 + (u.kl || k) * .3 + (u.kn || k) * .35 - 50) / 42 * .2, .1, .3); };
-const wantOs = g => g.side === 'D' && g.clk <= (g.them - g.us > 8 ? 100 : 60), osSec = g => { g.clk -= Math.min(3, g.clk - 1); };
+const wantOs = g => g.side === 'D' && g.clk <= (g.them - g.us > 8 ? 40 : 25), osSec = g => { g.clk -= Math.min(3, g.clk - 1); };
 function onside(S) {
   const g = S.g; if (!g || g.over || !g.os || g.side !== 'D') return null; const ok = luck(S, 5) < onsideP(S); g.os = 0; osSec(g); if (ok) { g.side = 'O'; g.pos = 47; } else g.pos = 55; g.down = 1; g.togo = 10; g.kr = 0; g.turned = 1;
   const txt = ok ? 'You get the onside kick! Your ball at the 47.' : 'They fall on the onside kick at your 45.'; logp(g, txt, ok ? 2 : -1); if (ok) newLook(S); return { ok, txt };
 }
 function theirOs(S) {
-  const g = S.g, d = g.us - g.them; if (g.over || g.ot || g.clk <= 0 || g.side !== 'O' || d <= 0 || d > 16 || g.clk > (d > 8 ? 75 : 35)) return; const ok = luck(S, 6) < .12; osSec(g); g.kr = 0; g.down = 1; g.togo = 10; g.tos = ok ? 1 : 2; if (ok) { g.side = 'D'; g.pos = 47; } else g.pos = 55;
+  const g = S.g, d = g.us - g.them; if (g.over || g.ot || g.clk <= 0 || g.side !== 'O' || d <= 0 || d > 16 || g.clk > (d > 8 ? 30 : 15)) return; const ok = luck(S, 6) < .12; osSec(g); g.kr = 0; g.down = 1; g.togo = 10; g.tos = ok ? 1 : 2; if (ok) { g.side = 'D'; g.pos = 47; } else g.pos = 55;
   logp(g, ok ? 'They get their own onside kick at their 47.' : 'You fall on their onside kick at their 45.', ok ? -1 : 1);
 }
 function autoCall(S) {
   const g = S.g; if (g.hurt) settle(S, g.hurt.lv === 1 ? 'stay' : 'out'); if (g.pat) return pat(S); if (g.os && wantOs(g)) return onside(S); if (g.side === 'D') return defend(S, g.lean > .55 ? 'box' : 'base');
-  if (g.down === 4 && g.ot) return fourthOT(S); if (g.down === 4) { if (g.togo <= 1 && g.pos > 45) return call(S, 'run'); if (g.pos >= 62) return call(S, 'fg'); if (!(g.q === 4 && g.clk < 45 && g.us < g.them)) return call(S, 'punt'); return call(S, 'deep'); }
+  if (g.down === 4 && g.ot) return fourthOT(S); if (g.down === 4) { if (g.togo <= 1 && g.pos > 45) return call(S, 'run'); if (g.pos >= 62) return call(S, 'fg'); if (!(g.q === 4 && g.clk < 20 && g.us < g.them)) return call(S, 'punt'); return call(S, 'deep'); }
   const u = g.u, best = { box: u.deep > u.short + 4 ? 'deep' : 'short', base: 'short', shell: 'run' }[g.show]; return call(S, chance(S, .7) ? best : pick(S, ['run', 'short', 'deep']));
 }
 /* ---------- the crowd ---------- */
@@ -949,7 +948,7 @@ function pulse(S) {
     g.pm = clamp(g.pm * .82 + (h ? v * h : Math.abs(v) * .7) * (.55 + g.p0 / 140), -Math.min(28, g.p0 * .55), 30);
   } g.pz = now;
   const m = g.us - g.them, k = .5 + g.p0 / 130, D = h < 0 ? g.side === 'O' : h > 0 && g.side === 'D'; let x = g.p0 + g.pm + (D ? (h < 0 ? [0, 0, 4, 16, 20][g.down] || 0 : 10) * k : h ? -8 : 0);
-  if ((g.q === 4 || g.ot) && Math.abs(m) <= 8) x += (g.ot || g.clk < 60 ? 12 : 8) * k; if (g.q > 2 && h && m * h <= -22) x -= 16; return g.pulse = clamp(Math.round(x), 0, 100);
+  if ((g.q === 4 || g.ot) && Math.abs(m) <= 8) x += (g.ot || g.clk < 25 ? 12 : 8) * k; if (g.q > 2 && h && m * h <= -22) x -= 16; return g.pulse = clamp(Math.round(x), 0, 100);
 }
 // What your own crowd is worth to your defense: about 1 to 3 points of rating, 3 in a full stadium that is going wild.
 const noise = S => S.g.home === true ? clamp(pulse(S) / 33, 0, 3) : 0;
@@ -968,7 +967,7 @@ function hype(S) {
   return clamp(h + (g.blk ? .12 : 0) + (g.ot ? .12 : 0), 0, 1);
 }
 function setBlack(S) { const k = blackout(S); if (S.g || !k) return ''; const off = k !== 'can'; S.black = off ? null : S.week; if (off) S.nob = S.week; return off ? '' : 'on'; }
-function simGame(S) { let n = 0; if (S.g.ro) runoff(S); while (!S.g.over && n++ < 400) autoCall(S); }
+function simGame(S) { let n = 0; while (!S.g.over && n++ < 400) autoCall(S); }
 
 /* ---------- weekly flow ---------- */
 function quick(S, h, a, neutral) { const wx = wxAt(S, h, a, neutral ? 1 : 0), H = S.teams[h], A = S.teams[a]; let m = (rate(H) - rate(A)) * .6 + (neutral ? 0 : 2.5) + norm(S, 0, 11); if (Math.abs(m) < 1) m = m < 0 ? -3 : 3; const lo = clamp(Math.round(norm(S, 14.98 - wx.p * 3.5, 7)), 0, 35); const real = n => ({ 1: 0, 2: 3, 4: 3, 5: 6, 8: 7, 11: 10 }[n] ?? n), l = real(lo); let w = real(lo + Math.round(Math.abs(m))); if (w <= l) w = l + 3; w = w === 5 ? 6 : w; return m > 0 ? [w, l] : [l, w]; }
@@ -1192,7 +1191,7 @@ function hotSeat(S, r) {
 const RECS = { py: ['passing yards', 'QB', 1480, 520, 300, 3700, 1300, 700], pt: ['passing touchdowns', 'QB', 14, 5, 5, 34, 12, 10], ry: ['rushing yards', 'RB', 620, 280, 180, 1500, 650, 400], rt: ['rushing touchdowns', 'RB', 7, 3, 3, 16, 7, 6], cy: ['receiving yards', 'WR', 960, 320, 240, 2250, 800, 500], ct: ['touchdown catches', 'WR', 9, 4, 4, 21, 9, 7], sk: ['sacks', 'DL', 5, 2, 2, 11, 4, 4], ic: ['interceptions', 'DB', 8, 2, 3, 18, 5, 5] };
 const recHash = (...a) => { let h = 2166136261; for (const x of a) { h = Math.imul(h ^ (x | 0), 16777619); h ^= h >>> 13; } h = Math.imul(h ^ h >>> 16, 2246822507); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 const recName = k => (k.endsWith('.c') ? 'career ' : '') + RECS[k.slice(0, 2)][0];
-function oldRec(S, k, c) { const i = Object.keys(RECS).indexOf(k) * 2 + c, id = S.me, h = n => recHash(id * 131 + 7, i, n), r = RECS[k], u = clamp((me(S).pres - 40) / 55, 0, 1), o = 2 + c * 3; return { v: Math.max(2, Math.round((r[o] + u * r[o + 1] + h(1) * r[o + 2]) * (S.qlen || 120) / 120)), n: F1[Math.floor(h(2) * F1.length)] + ' ' + F2[Math.floor(h(3) * F2.length)], p: r[1], y: -Math.floor(2 + h(4) * 27), t: id }; }
+function oldRec(S, k, c) { const i = Object.keys(RECS).indexOf(k) * 2 + c, id = S.me, h = n => recHash(id * 131 + 7, i, n), r = RECS[k], u = clamp((me(S).pres - 40) / 55, 0, 1), o = 2 + c * 3; return { v: Math.max(2, Math.round((r[o] + u * r[o + 1] + h(1) * r[o + 2]) * GL(S))), n: F1[Math.floor(h(2) * F1.length)] + ' ' + F2[Math.floor(h(3) * F2.length)], p: r[1], y: -Math.floor(2 + h(4) * 27), t: id }; }
 // A player's numbers at this school only: someone you brought along starts at zero here.
 const hereOf = (S, p) => { const at = y => (S.hist.find(h => h.y === y) || { team: S.me }).team === S.me, a = p.yrs || []; return a.every(y => at(y.y)) ? careerOf(S, p) : a.filter(y => at(y.y)).map(y => y.st || {}).concat(a.some(y => y.y === S.year) ? [] : [p.st || {}]).reduce(merge, {}); };
 function recs(S) {
@@ -1463,6 +1462,8 @@ function upgrade(S) {
   if (!S.eco) { S.eco = 2; S.fund *= 2; for (const k in S.led) S.led[k] *= 2; for (const l of [S.pin, S.pout]) for (const p of l || []) p.cost *= 2; S.capL = Math.round(fx(S, 'stad')); const h = S.hist[0]; if (h && h.money) { for (const k of ['inc', 'gifts', 'draft', 'extra']) h.money[k] = (h.money[k] || 0) * 2; for (const d of h.draft || []) if (d.m) d.m *= 2; } }
   S.out = S.out || []; S.hof = S.hof || []; S.legends.forEach((l, i) => { if (!l.id) l.id = 9e6 + i; });
   if (pre5 && S.phase === 'portal') mkPortal(S);
+  // The clock used to run off between plays. Without that one minute holds as many plays as two did, so every length moves down one, and the old school records with it.
+  if (S.ck !== 2) { S.ck = 2; const was = S.qlen || 120, g = S.g; S.qlen = was > 120 ? 120 : 60; const k = GL(S) / (was / 120); if (k !== 1) for (const R of [S.rec, ...Object.values(S.recs || {})]) for (const r of Object.values(R || {})) if (r && r.y < 0) r.v = Math.round(r.v * k); if (g) { g.clk = Math.min(S.qlen, Math.ceil(g.clk * S.qlen / was)); delete g.ro; delete g.outs; } }
   if (S.g && S.g.ot) otFill(S.g);
   if (!S.d1) division1(S);
   numbers(S);
@@ -1500,6 +1501,6 @@ function demo(pk, key) {
   if (key === 'portal') { S.roster.slice(0, 5).filter((_, i) => i % 2 === 0).forEach(p => { p.mor = 30; p.tr = ''; p.rs = 0; }); mkPortal(S); }
   if (key === 'jobs') S.invite = null; if (key === 'invite') S.invite = S.confs.findIndex(c => c.l === 1 && c.k); S.dif = 'ext'; return S;
 }
-const API = { hype, pickOT, mustTwo, otNoFg, otNeed, jobInfo, jobNext, jobNeed, confRank, seatNeed, coAt, coLeave, COS, rerate, starsAt, oddsAt, allGames, seenRank, pulse, noise, blackout, setBlack, hype, recs, chase, recName, RECS, gamesOf, starOf, gradeOf, gradeWhy, press, heis, heisWeek, hzName, book2, careerOf, flag, settle, subOf, wearOf, weeks, mkRoster, CONFS, LV, brand, parse, PACK, pull, blocked, byConf, postName, inCC, donate, upgrade, DIF, dif, regoal, fx, outlook, stakes, whyRank, RW, demo, DEMO, POS, NEED, CAP, WEEKS, BYE, GPA_MIN, GPA_BACK, POSS, YEARS, COST, WANTS, TRAITS, OCS, DCS, FAC, LOOKS, mkTeams, newCareer, me, rate, P, starters, isStarter, units, setMine, capOf, setSlate, myGame, rank, rankOf, target, hoursOf, fit, reserved, spots, spotsNow, recruit, raiseCap, CAPUP, CAPSTEP, DRAFTK, payPc, findL, fav, EV, PROS, bestMove, targets, canRec, autoRec, WK, week, todo, calls, callText, reply, CALLS, friday, mvPc, dinner, dinnerPay, seek, know, canKnow, priceOf, canAuto, homeWk, capP, STEP, xpNeed, xlOf, room: (S, p, i) => p ? room(S, p, i) : hall(S), numOf, numbers, retire, canRetire, RETMAX, rivalry, relicOf, RIVT, boost, boostAll, bestUp, upsOf, fanPay, teamGpa, gradeWk, tutorsOf, gpaDelta, risk, tutor, redshirt, canRs, answer, evText, handOpts, wxAt, forecast, wxText, wxMph, wxNow, wxKick, wxSt, gdName, gdWk, gameDay, gdMine, gdDesk, gdSigns, gdStar, GDS, GDP, call, runoff, outs, defend, autoCall, simGame, pat, patP, goFor2, goTwo, onside, onsideP, fgP, kickoff, finishWeek, postGame, attrs, ATT, soft, kickOf, postKick, finishPost, kickRet, retOpts, returner, signDay, recTick, bigGame, teamStats, pickPc, classRank, classPts, meet, meetPc, watch, postWhere, canPick, openBowls, pickBowl, rn, CITY, BOWLS, mkBowls, tie, realL, toJobs, takeJob, joinConf, keep, vow, vowPc, bid, bids, bidPc, portalVisit, portalDay, KIND, INV, invest, invOk, runDraft, declare, talkPc, stayCost, rdOf, rsOk, RSMAX, pipeOf, gem, nilOf, flipPc, nextYear, facCost, build, hireCost, hire, cut, clamp };
+const API = { lenOf, GL, hype, pickOT, mustTwo, otNoFg, otNeed, jobInfo, jobNext, jobNeed, confRank, seatNeed, coAt, coLeave, COS, rerate, starsAt, oddsAt, allGames, seenRank, pulse, noise, blackout, setBlack, hype, recs, chase, recName, RECS, gamesOf, starOf, gradeOf, gradeWhy, press, heis, heisWeek, hzName, book2, careerOf, flag, settle, subOf, wearOf, weeks, mkRoster, CONFS, LV, brand, parse, PACK, pull, blocked, byConf, postName, inCC, donate, upgrade, DIF, dif, regoal, fx, outlook, stakes, whyRank, RW, demo, DEMO, POS, NEED, CAP, WEEKS, BYE, GPA_MIN, GPA_BACK, POSS, YEARS, COST, WANTS, TRAITS, OCS, DCS, FAC, LOOKS, mkTeams, newCareer, me, rate, P, starters, isStarter, units, setMine, capOf, setSlate, myGame, rank, rankOf, target, hoursOf, fit, reserved, spots, spotsNow, recruit, raiseCap, CAPUP, CAPSTEP, DRAFTK, payPc, findL, fav, EV, PROS, bestMove, targets, canRec, autoRec, WK, week, todo, calls, callText, reply, CALLS, friday, mvPc, dinner, dinnerPay, seek, know, canKnow, priceOf, canAuto, homeWk, capP, STEP, xpNeed, xlOf, room: (S, p, i) => p ? room(S, p, i) : hall(S), numOf, numbers, retire, canRetire, RETMAX, rivalry, relicOf, RIVT, boost, boostAll, bestUp, upsOf, fanPay, teamGpa, gradeWk, tutorsOf, gpaDelta, risk, tutor, redshirt, canRs, answer, evText, handOpts, wxAt, forecast, wxText, wxMph, wxNow, wxKick, wxSt, gdName, gdWk, gameDay, gdMine, gdDesk, gdSigns, gdStar, GDS, GDP, call, defend, autoCall, simGame, pat, patP, goFor2, goTwo, onside, onsideP, fgP, kickoff, finishWeek, postGame, attrs, ATT, soft, kickOf, postKick, finishPost, kickRet, retOpts, returner, signDay, recTick, bigGame, teamStats, pickPc, classRank, classPts, meet, meetPc, watch, postWhere, canPick, openBowls, pickBowl, rn, CITY, BOWLS, mkBowls, tie, realL, toJobs, takeJob, joinConf, keep, vow, vowPc, bid, bids, bidPc, portalVisit, portalDay, KIND, INV, invest, invOk, runDraft, declare, talkPc, stayCost, rdOf, rsOk, RSMAX, pipeOf, gem, nilOf, flipPc, nextYear, facCost, build, hireCost, hire, cut, clamp };
 if (typeof module !== 'undefined') module.exports = API; else root.E = API;
 })(typeof self !== 'undefined' ? self : this);
