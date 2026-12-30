@@ -1,27 +1,59 @@
 // All pixel art, drawn from text maps. Art.man(ctx, frame, x, y, kit, flip) and Art.face(player, bg).
 (function () {
 'use strict';
-const TOP = ['...HHHH.....', '..HHTTHH....', '..HHHKSM....', '..HHHSSMM...', '...HSSMM....', '....JJJ.....', '...JJJJJ....', '...JSWJJ....', '...JSSJJ....', '....JSSS....', '....JJJ.....'];
-const LEG = { a: ['...PPPPP....', '..PPP.PPP...', '.SPP....SPK.', '.KK......KK.', '............'], b: ['...PPPP.....', '..PPPPP.....', '.KS..PP.....', '.K...SS.....', '.....KKK....'], c: ['....PPP.....', '...PPPPP....', '..SPP.PP....', '.KK...SS....', '......KKK...'], d: ['....PPP.....', '....PPPP....', '...SSPPP....', '...K..SS....', '.....KKK....'], s: ['...PPPP.....', '...PP.PP....', '...PP.PP....', '...SS.SS....', '...KKKKKK...'] };
-const ARM = { ball: ['...JSWJJ....', '...JJSBBB...', '....JSBB....'], block: ['...JJWJSSS..', '....JJJSSS..', '....JJJ.....'], aim: ['...JJWJSSS..', '....JJJ.....', '....JJJ.....'], up: ['...JJWJJ....', '....JJJ.....', '....JJJ.....'] };
-const F = {}, mk = (n, leg, arm) => { const t = TOP.slice(); if (arm) t.splice(7, 3, ...ARM[arm]); F[n] = t.concat(LEG[leg]); };
-for (const [i, l] of ['a', 'b', 'c', 'd'].entries()) { mk('r' + i, l); mk('b' + i, l, 'ball'); } mk('st', 's'); mk('hold', 's', 'ball'); mk('blk', 's', 'block'); mk('blk2', 'c', 'block');
-mk('aim', 's', 'aim'); F.aim[4] = '.BBHSSMM....'; F.aim[5] = '.BBSJJJ.....'; F.aim[6] = '..SSJJJJ....'; mk('thr', 'c', 'up'); F.thr[4] = '...HSSMM.SS.'; F.thr[5] = '....JJJSSS..'; mk('cat', 'a', 'up'); F.cat[3] = '..HHHSSMM.S.'; F.cat[4] = '...HSSMMSSS.'; F.cat[5] = '....JJJSSS..';
-F.lie = ['..HHH...........', '.HHTHJJJJJPP....', '.HHTKSJWJJPPPP..', '..HSSSJJJPP.PSKK', '...MM.SSS....SKK']; F.dive = ['...........HHH..', 'KSPPPJJJJJHTHH..', 'KSSPPPJWJJHTKHM.', '....PP..JJSSSMM.', '.........SSBBB..'];
-F.crouch = ['............', '............', '............', '.....HHHH...', '....HHTTHH..', '....HHHKSM..', '...JJHHSSMM.', '..JJJJJHSM..', '..JJWJJS....', '..PJJJJ.S...', '.PPPPP..S...', '.PPPPP..S...', '..PP.PP.....', '..SS.SS.....', '..KKKKKK....'];
+// Players stand 17 pixels tall and 16 wide, facing right, with a slim body and long strides. Letters: H helmet, T stripe, K black, S skin, M face mask, J jersey, P pants, C socks, B ball.
+const HD = ['......HHHH......', '.....HHTHHH.....', '.....HHHKSS.....', '.....HHHSMM.....'];
+const BODY = {
+  run: ['......JJSM......', '.....JJJJ.......', '.....JJJJJ......', '.....JSSJJ......', '.....JJSSS......', '.....JJJJ.......'],
+  run2: ['......JJSM......', '.....JJJJ.......', '....SJJJJ.......', '...SSJJJJ.......', '...S.JJJJ.......', '.....JJJJ.......'],
+  ball: ['......JJSM......', '.....JJJJ.......', '.....JJJJBB.....', '.....JSJBBBB....', '.....JSSSBB.....', '.....JJJJ.......'],
+  up: ['......JJJSS.....', '.....JJJJS......', '.....JJJJ.......', '.....JJJJ.......', '.....JJJJ.......', '.....JJJJ.......'],
+  aim: ['...SSJJJSM......', '....SJJJJSS.....', '.....JJJJJSS....', '.....JJJJ.......', '.....JJJJ.......', '.....JJJJ.......'],
+  thr: ['......JJSMSS....', '.....JJJJSSSS...', '.....JJJJ.......', '....SJJJJ.......', '....SJJJJ.......', '.....JJJJ.......'],
+  ready: ['....JJJJSM......', '...JJJJJJ.......', '...JJJJSSS......', '...JJJJJSS......', '...JJJJJ........']
+};
+const LEG = {
+  a: ['.....PPPPP......', '....PPPPPPP.....', '..SPP....PSS....', '.CC.......CC....', 'KC........CC....', 'K.........KKK...'],
+  b: ['.....PPPP.......', '....PPPPPP......', 'KCCSPP..PSS.....', 'K........CC.....', '.........CC.....', '.........KKK....'],
+  c: ['.....PPPP.......', '.....PPPP.......', '...SPPPP........', '.KCC..SS........', '.K....CC........', '......KKK.......'],
+  d: ['.....PPPPP......', '.....PPPPPP.....', '....SS...SS.....', '....CC..CC......', '...CC...KK......', '...KKK..........'],
+  s: ['.....PPPP.......', '.....PPPPP......', '.....PP.PP......', '.....SS.SS......', '.....CC.CC......', '.....KKKKKK.....'],
+  w: ['....PPPPP.......', '...PPPPPPP......', '..PPP..PPP......', '..SS....SS......', '.CC......CC.....', '.KK......KKK....'],
+  r: ['...PPPPPP.......', '..PPPPPPP.......', '..PPP..PP.......', '..SS...SS.......', '..CC...CC.......', '..CC...CC.......', '..KKK..KKK......']
+};
+const F = {}, mk = (n, body, leg) => { F[n] = HD.concat(BODY[body], LEG[leg]); };
+for (const [i, l] of ['a', 'b', 'c', 'd'].entries()) { mk('r' + i, i % 3 ? 'run2' : 'run', l); mk('b' + i, 'ball', l); }
+mk('st', 'run', 's'); mk('hold', 'ball', 's'); mk('rdy', 'ready', 'r'); mk('juke', 'ball', 'w'); mk('aim', 'aim', 'w'); mk('thr', 'thr', 'b'); mk('cat', 'up', 'd'); mk('catch', 'up', 's'); mk('cheer', 'up', 's'); mk('hop', 'up', 'c');
+F.aim[2] = '..BB.HHHKSS.....'; F.aim[3] = '..BBSHHHSMM.....'; for (const k of ['cat', 'catch']) { F[k][1] = '.....HHTHHH.SS..'; F[k][2] = '.....HHHKSSSS...'; F[k][3] = '.....HHHSMSS....'; }
+for (const k of ['cheer', 'hop']) { F[k][0] = '...S..HHHH..S...'; F[k][1] = '...S.HHTHHH.S...'; F[k][2] = '...S.HHHKSS.S...'; F[k][3] = '...SSHHHSMMSS...'; F[k][4] = '....SJJJJJS.....'; F[k][5] = '.....JJJJJ......'; }
+F.rdy2 = ['................'].concat(F.rdy.slice(0, 8), F.rdy.slice(9)); F.st2 = ['................'].concat(F.st.slice(0, 8), F.st.slice(9));
+// Blocking: hands on the other man, feet driving.
+const PUSH = ['.......HHHH.....', '......HHTHHH....', '......HHHKSS....', '......HHHSMM....', '.....JJJJSM.....', '....JJJJSSSSS...', '....JJJJJSSS....', '....JJJJJ.......', '....JJJJ........']; F.blk = PUSH.concat(['...PPPPP........', '...PPPPPP.......', '..PPP.PPP.......', '..SS...SS.......', '.CC....CC.......', '.CC....CC.......', '.KKK...KKK......']); F.blk2 = PUSH.concat(['...PPPPP........', '...PPPPP........', '...PPPPP........', '....SSSS........', '...CC.CC........', '...CC.CC........', '...KKKKKK.......']);
+// Three-point stance: flat back, one hand down.
+F.set = ['..........HHH...', '..JJJJJJJHHTHH..', '.JJJJJJJJHHKSS..', '.PJJJJJJJHHSMM..', '.PPJJJJJJ.MM....', '.PPPJJJSS.......', '.PPPP..SS.......', '..PP...SS.......', '..SS...SS.......', '..CC....S.......', '..CC....S.......', '..KKK...S.......'];
+F.fall = ['..........HHH...', '.........HHTHH..', '.......JJHHKSS..', '......JJJJHSM...', '.....JJJJJSS....', '....JJJJJ.SS....', '..PPPPJJ........', '.SPPPP..........', 'CCS.PPP.........', 'KK...SCC........', '......KK........'];
+F.lie = ['............HH....', 'KCC..PPJJJJHHTH...', 'KCCSPPPJJJJHHKS...', '.KCCSPPJJSSJSMM...', '.......SS.SSS.....']; F.lieb = F.lie.slice(0, 4).concat('.......SS.SSSBB...');
+F.tkl = ['...........HHH....', 'KCC..PPJJJJHHTH...', '.KCCPPPJJJJHHKSS..', '...CCPPPJJJSHSMM..', '........JJ.SSSSS..']; F.dive = ['...........HHH....', 'KCC..PPJJJJHHTH...', '.KCCPPPJJJJHHKSS..', '...CCPPPJJJSHSBB..', '........JJ.SSSBBB.'];
 const SK = ['#f0b98a', '#c98a5a', '#8a5432', '#5f3a24'], HR = ['#2a1a10', '#111111', '#6b3f1c', '#c89a3c', '#a5522a'];
 const cache = new Map();
-function sheet(fr, kit) { const key = fr + kit.h + kit.t + kit.j + kit.p + kit.s; let c = cache.get(key); if (c) return c; const m = F[fr], w = m[0].length; c = document.createElement('canvas'); c.width = w * 2; c.height = m.length; const g = c.getContext('2d'), pal = { H: kit.h, T: kit.t, J: kit.j, P: kit.p, S: SK[kit.s], M: '#b9bec4', K: '#141414', B: '#7a4020', W: kit.n }; m.forEach((r, y) => { for (let x = 0; x < w; x++) { const k = pal[r[x]]; if (k) { g.fillStyle = k; g.fillRect(x, y, 1, 1); g.fillRect(2 * w - 1 - x, y, 1, 1); if (r[x] !== '.' && 'HJP'.includes(r[x]) && x && r[x - 1] === '.') { g.fillStyle = '#00000038'; g.fillRect(x, y, 1, 1); g.fillRect(2 * w - 1 - x, y, 1, 1); } } } }); if (cache.size > 900) cache.clear(); cache.set(key, c); return c; }
-function man(g, fr, x, y, kit, flip) { const c = sheet(fr, kit), w = c.width / 2, h = c.height; x = Math.round(x - w / 2); y = Math.round(y); g.fillStyle = '#00000038'; g.fillRect(x + 1, y - 1, w - 2, 2); g.drawImage(c, flip ? w : 0, 0, w, h, x, y - h, w, h); }
-const kitOf = (t, home) => { const lum = h => parseInt(h.substr(1, 2), 16) * .3 + parseInt(h.substr(3, 2), 16) * .59 + parseInt(h.substr(5, 2), 16) * .11; return home ? { h: t.a, t: t.b, j: t.a, p: lum(t.b) > 90 ? t.b : '#e8e8e8', n: lum(t.a) > 150 ? '#222222' : '#ffffff', s: 0 } : { h: lum(t.a) > 215 ? t.b : t.a, t: '#ffffff', j: '#f4f4f4', p: '#f4f4f4', n: t.a, s: 0 }; };
+function sheet(fr, kit, glow) {
+  const key = fr + kit.h + kit.t + kit.j + kit.p + kit.s + (glow || ''); let c = cache.get(key); if (c) return c; const m = F[fr], w = m[0].length + 2; c = document.createElement('canvas'); c.width = w * 2; c.height = m.length + 2; const g = c.getContext('2d'), pal = { H: kit.h, T: kit.t, J: kit.j, P: kit.p, C: kit.c || '#f1f1f1', S: SK[kit.s], M: '#b9bec4', K: '#141414', B: '#7a4020' };
+  const at = (x, y) => m[y] && m[y][x] && m[y][x] !== '.', dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1); g.fillRect(2 * w - 2 - x, y + 1, 1, 1); };
+  if (glow) for (let y = -1; y <= m.length; y++) for (let x = -1; x < w - 1; x++) if (!at(x, y) && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) dot(x, y, glow);
+  m.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const k = pal[r[x]]; if (!k) continue; dot(x, y, k); if ('JP'.includes(r[x]) && !at(x - 1, y)) dot(x, y, '#00000030'); } }); if (cache.size > 900) cache.clear(); cache.set(key, c); return c;
+}
+// One sprite pixel is one pixel of whatever g is scaled to. x, y is the spot between the feet.
+function man(g, fr, x, y, kit, flip, glow) { const c = sheet(fr, kit, glow), w = c.width / 2, h = c.height; x = Math.round(x - w / 2); y = Math.round(y); const lo = F[fr].length < 8 ? 3 : 4; g.fillStyle = '#0000002e'; g.fillRect(x + lo, y - 1, w - lo * 2, 2); g.fillRect(x + lo + 1, y + 1, w - lo * 2 - 2, 1); g.drawImage(c, flip ? w : 0, 0, w, h, x, y - h + 1, w, h); }
+const kitOf = (t, home) => { const lum = h => parseInt(h.substr(1, 2), 16) * .3 + parseInt(h.substr(3, 2), 16) * .59 + parseInt(h.substr(5, 2), 16) * .11; return home ? { h: t.a, t: t.b, j: t.a, p: lum(t.b) > 90 ? t.b : '#e8e8e8', c: '#f1f1f1', s: 0 } : { h: lum(t.a) > 215 ? t.b : t.a, t: '#ffffff', j: '#f4f4f4', p: '#f4f4f4', c: t.a, s: 0 }; };
 
 // Sideline: crowd, cheerleaders, band, cameras, coaches. One long strip that scrolls with the field.
-function strip(a, b, w) {
-  const c = document.createElement('canvas'); c.width = w; c.height = 46; const g = c.getContext('2d'), R = (k, x, y, W, h) => { g.fillStyle = k; g.fillRect(x, y, W, h); }; let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647, p = l => l[Math.floor(r() * l.length)];
-  R('#2b3350', 0, 0, w, 20); for (let y = 0; y < 18; y += 6) { R(y % 12 ? '#343d5e' : '#2f3757', 0, y, w, 6); for (let x = y % 12 ? 3 : 0; x < w; x += 6) { if (x % 150 < 9) { R('#59648c', x, y + 2, 6, 1); R('#59648c', x, y + 5, 6, 1); continue; } if (r() < .93) { R(p(HR), x + 1, y, 3, 1); R(p(SK), x + 1, y + 1, 3, 2); R(p([a, a, a, b, '#2b2b33', '#f4f4f4']), x, y + 3, 5, 3); } } }
-  R('#8d9ab8', 0, 18, w, 1); R('#1c2546', 0, 19, w, 5); R('#4e8f22', 0, 24, w, 22); R('#e9f3df', 0, 43, w, 1); for (let x = 0; x < w; x += 8) R('#cfd83a', x, 40, 5, 1);
-  const who = (x, y, hair, top, leg, sk) => { R(hair, x + 1, y, 4, 2); R(sk, x + 1, y + 2, 4, 2); R(top, x, y + 4, 6, 4); R(leg, x + 1, y + 8, 4, 4); R('#141414', x + 1, y + 12, 1, 1); R('#141414', x + 4, y + 12, 1, 1); };
-  for (let x = 6; x < w; x += 12 + Math.floor(r() * 5)) { const z = Math.floor(x / 95) % 5, y = 25 + Math.floor(r() * 3), sk = p(SK); if (z === 0) { who(x, y, p(['#c89a3c', '#6b3f1c', '#2a1a10']), a, sk, sk); R('#dfe6f5', x - 2, y + 4, 3, 3); R('#dfe6f5', x + 5, y + 4, 3, 3); } else if (z === 1) { who(x, y, '#16181f', '#16181f', '#16181f', sk); R('#ffffff', x + 2, y - 3, 1, 3); R('#e4c14a', x + 5, y + 4, 4, 1 + Math.floor(r() * 3)); } else if (z === 2) { who(x, y, '#2f6fd0', '#3b4256', '#59627a', sk); R('#16181f', x + 4, y + 2, 5, 3); } else if (z === 3) { who(x, y, a, b, '#e8e8e8', sk); R(a, x, y - 1, 6, 3); } else { who(x, y, p(HR), a, '#2b2b33', sk); } if (r() < .16) { R('#f07020', x + 8, y + 10, 4, 3); R('#b04a10', x + 8, y + 12, 4, 1); } }
+function strip(a, b, w, z = 1) { // the stands and the sideline, painted once at the same pixel size as the players
+  const c = document.createElement('canvas'), N = Math.round(w * z); c.width = N; c.height = 58; const g = c.getContext('2d'), R = (k, x, y, W, h) => { g.fillStyle = k; g.fillRect(x, y, W, h); }; let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647, n = m => Math.floor(r() * m), p = l => l[n(l.length)];
+  R('#262d49', 0, 0, N, 26); for (let y = 0; y < 24; y += 6) for (let x = y % 12 ? 2 : 0; x < N; x += 5) { if (x % 180 < 10) { R('#59648c', x, y + 2, 5, 1); R('#4a5478', x, y + 5, 5, 1); continue; } if (r() < .95) { const sk = p(SK), t = p([a, a, a, a, b, '#2b2b33', '#f4f4f4']); R(p(HR), x + 1, y, 3, 1); R(sk, x + 1, y + 1, 3, 2); R(t, x, y + 3, 5, 3); if (r() < .14) { R(sk, x, y, 1, 3); R(sk, x + 4, y, 1, 3); } } }
+  R('#8d9ab8', 0, 24, N, 1); R('#1c2546', 0, 25, N, 5); for (let x = 40; x < N; x += 230) { R(a, x, 25, 64, 5); R(b, x + 4, 27, 56, 1); } R('#4e8f22', 0, 30, N, 28); for (let i = 0; i < N; i++) R(p(['#457f1e', '#589a2a']), n(N), 30 + n(28), 2, 1); R('#e4efda', 0, 54, N, 1); for (let x = 0; x < N; x += 9) R('#cfd83a', x, 51, 5, 1);
+  const who = (x, y, hair, top, leg, sk, arm) => { R('#0000002e', x - 1, y + 14, 7, 2); R(hair, x + 1, y, 3, 1); R(hair, x + (arm ? 3 : 1), y + 1, 1, 2); R(sk, x + 1, y + 1, 3, 2); R(top, x + 1, y + 3, 3, 5); R(arm || sk, x, y + 4, 1, 3); R(arm || sk, x + 4, y + 4, 1, 3); R(leg, x + 1, y + 8, 3, 5); R('#00000040', x + 2, y + 9, 1, 4); R('#141414', x + 1, y + 13, 1, 1); R('#141414', x + 3, y + 13, 2, 1); };
+  const kits = [{ h: a, t: b, j: a, p: '#ececec', c: '#f1f1f1', s: 0 }, { h: a, t: b, j: a, p: b, c: '#f1f1f1', s: 0 }];
+  for (let x = 6; x < N; x += 9 + n(6)) { const q = Math.floor(x / 130) % 6, y = 33 + n(4), sk = p(SK); if (q === 0) { who(x, y, p(['#c89a3c', '#6b3f1c', '#2a1a10']), a, sk, sk); const up = n(2) * 4; R(b, x - 2, y + 5 - up, 2, 2); R(b, x + 5, y + 5 - up, 2, 2); } else if (q === 1) { who(x, y, '#16181f', '#20232e', '#16181f', sk, '#20232e'); R('#ffffff', x + 2, y - 2, 1, 2); R('#e4c14a', x + 4, y + 3, 3, 2); } else if (q === 2) { who(x, y, '#2f6fd0', '#3b4256', '#59627a', sk); R('#16181f', x + 3, y + 1, 4, 2); } else if (q === 5) who(x, y, a, '#f2f2f2', '#2b2b33', sk, '#f2f2f2'); else { const k = kits[n(2)]; k.s = n(4); man(g, p(['st', 'st', 'rdy', 'hold', 'cheer']), x + 3, y + 14, k, n(2)); } if (r() < .1) { R('#f07020', x + 7, y + 11, 3, 3); R('#ffffff', x + 7, y + 11, 3, 1); } }
   return c;
 }
 // Portraits for the player cards: head, shoulders and arms on a 28 x 33 grid. suit: 0 jersey, 1 suit and tie, 2 coach in long sleeves.
