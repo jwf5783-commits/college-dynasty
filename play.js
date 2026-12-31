@@ -12,6 +12,10 @@ const KN = { gl: .33, dr: .8, dc: .91, rd: .1, cv: -.2, pk1: .15, pk2: .17, cb: 
 // c0, ct: the share of that at the catch and how long until full chase. cj, lk: luck of one chaser and of the whole defense, so long runs happen to anybody. fr, fb: how close and in front a man must be for a dodge to fool him. rs: a run is in the open so many yards past the line.
 // sp: a receiver's speed with the ball. kf, kb: on a kickoff he tires less, and men he has passed chase harder. bn: men this close who come across at him run past a swipe back; it does not help against a man straight ahead or right behind. kn: how close a man on the kick team must be for a dodge to fool him, so that swiping blindly does not stop them all.
 const RUN = { dy: 2.1, jt: .17, rc: .62, bk: .5, bt: .38, tr: 27, fz: 25, ft: .1, sp: .93, pull: .024, ch: 1.1, cr: 1.12, cu: 1.6, cj: .1, lk: .11, c0: .94, ct: 1, fb: -.2, fr: 2.5, rs: 5, kf: .55, kb: .3, bn: 4.5, kn: 3 };
+// The quarterback with the ball under his arm (P.qbr 1, P.h0 since when). HAND: until then a swipe forward is a hand-off, and only after it he can run himself. sp, pt: his speed for a 70 in Stamina and for every point more or less. A 70 runs like the slowest backs, one in the nineties like a good one.
+// st: how hard he is to bring down, from the same number. fum: how often a hit shakes the ball out, a back: .009. ch, cr: how fast they chase him near the line and in the open. lb, cb, fs: how long linebackers, corners and safeties take to see it. rush: how long a blocked rusher needs to turn and follow.
+// spy, sc: o.spy is 0 to 1, more with every run of his today: they wait for him, so they see it sooner and come harder. sl: how long a slide takes. ok: a swipe forward does nothing that soon after he took off, so a thumb in a hurry never puts him on the grass.
+const QBR = { sp: 5.95, pt: .022, st: -22, fum: .024, ch: .56, cr: 1.1, dl: .55, lb: 1.1, cb: 1.2, fs: 1.2, rush: 2.2, go: 1, spy: .8, sc: .26, sl: .46, ok: .4 }, HAND = 1.1;
 const WIDE = 36, DT = 1 / 60, REACH = 2.35;
 // Routes are [downfield, toward the middle] steps from the receiver's start.
 const RT = { go: [[45, 0]], slant: [[2.6, 0], [13, 13]], hitch: [[6.1, 0], [4.9, 0]], out: [[6.1, 0], [6.4, -6]], post: [[10.4, 0], [26, 13]], corner: [[10.4, 1], [22.6, -5]], dig: [[9.5, 0], [9.9, 24]], cross: [[3.5, 0], [6.1, 26]], seam: [[45, 0]], flat: [[1.5, -.5], [2, -9]], swing: [[0, -8], [12, -9]], stop: [[5, 1], [4.6, 1]], leak: [[3, 0], [9, 3]] };
@@ -111,16 +115,33 @@ function move(P, e, dx, dy, sp, turn) { const l = hyp(dx, dy * AR) || 1, k = Mat
 function stride(e) { const v = hyp(e.vx, e.vy * AR); e.ph = (e.ph || 0) + (v < .9 ? 0 : 5.68) * DT; }
 function finish(P, r, extra) { P.phase = 'end'; P.out = Object.assign({ r, y: 0, to: 0, hit: P.hit || 0, bad: P.bad }, extra); }
 function carry(P, e, k) { P.car = e; P.phase = 'run'; P.imm = Math.max(P.imm, k || .12); e.stop = 0; e.sy = 0; P.t2 = 0; }
-function down(P, note) { const c = P.car, y = Math.min(99 - P.los, Math.round(c.x - P.los)); finish(P, P.o.call, { y, who: c.k, note }); }
+function down(P, note) { const c = P.car, y = Math.min(99 - P.los, Math.round(ballAt(P) - P.los)); finish(P, P.qbr && y < 0 ? 'sack' : P.o.call, { y, who: c.k, note }); }
+// Where the man with the ball counts as down: a quarterback who slides, on the spot where he started to (P.sx). Behind the line it is a sack.
+const ballAt = P => P.sl ? P.sx : P.car.x;
 // The ball is carried BALL yards ahead of the man. A first down needs the ball on the line, Math.round(x) below being Math.floor(x + BALL), and a touchdown the ball over the goal line.
 const BALL = .5, GOAL = 100 - BALL;
 const LEAP = .34; // seconds in the air
 function act(P, a) { // up | down | back | dive, only with the ball
-  if (P.phase !== 'run' || P.dive) return false; if (a === 'dive') { P.dive = LEAP; return true; } if (P.cool > 0) return false; P.cool = RUN.rc; if (a === 'back') { P.slow = RUN.bt; return true; } P.jt = RUN.jt; P.st = P.t; P.jd = a === 'up' ? -1 : 1; P.car.vy = P.jd * RUN.dy * 1.7 / RUN.jt; P.imm = .2; return true;
+  if (P.phase !== 'run' || P.dive) return false; if (a === 'dive' && P.qbr) return slide(P); if (a === 'dive') { P.dive = LEAP; return true; } if (P.cool > 0) return false; P.cool = RUN.rc; if (a === 'back') { P.slow = RUN.bt; return true; } P.jt = RUN.jt; P.st = P.t; P.jd = a === 'up' ? -1 : 1; P.car.vy = P.jd * RUN.dy * 1.7 / RUN.jt; P.imm = .2; return true;
 }
-// Hand the ball off on any pass play, before the snap or just after it.
-function handoff(P) {
-  if (P.o.call === 'run' || !['pre', 'live'].includes(P.phase) || P.t > 1.1) return false; if (P.phase === 'pre') snap(P); P.o.call = 'run'; P.qb.vx = 0; P.h0 = P.t; P.lane = P.cy + [-2, 0, 2][Math.floor(P.R() * 3)]; if (P.R() < .3) P.lane = P.cy + (P.R() < .5 ? -8.5 : 9);
+// He goes down feet first: from now on nobody can hurt him or get at the ball, and it stays where it is. Not behind the line, not in the first moment of his run, and not on the last three yards: there he goes for the goal line, whatever the thumb does.
+function slide(P) { const c = P.car; if (P.t - P.h0 < QBR.ok || c.x + BALL < P.los || c.x + BALL > 97) return false; P.sl = 1; P.sx = c.x; P.dive = QBR.sl; P.jt = 0; return true; }
+// Everybody close to a man who slides pulls up or steps around him.
+function aside(P, e) { const c = P.car, x = e.x - c.x, y = e.y - c.y, l = hyp(x, y); if (l > 3.2) return false; move(P, e, x || .1, y || .1, l < 1.7 ? 3.4 : 0, 9); return true; }
+// Nobody is open: he tucks the ball and goes. That is final, he cannot throw it any more. The rush turns after him, and everybody else leaves his man as soon as he sees it (d.see).
+const canRun = P => !P.kind && P.phase === 'live' && P.o.call !== 'run' && P.t > HAND;
+function takeOff(P) {
+  if (!canRun(P)) return false; const q = P.qb, o = P.o, v = o.legs === undefined ? 70 : o.legs, R = P.R; Object.assign(q, { k: 'qb', v, st: v + QBR.st, fast: v, fit: o.fit, sp: clamp(QBR.sp + (v - 70) * QBR.pt, 4.7, 6.9) * (1 - .06 * wxp(P, 'snow')), vy: 0 }); o.call = 'run'; P.qbr = 1; P.h0 = P.t; P.lane = hole(P);
+  for (const d of P.D) { if (d.free) d.free = Math.min(d.free, P.t + QBR.rush * (.4 + R() * 1.2)); d.see = (d.free ? QBR.dl : d.role === 'lb' ? QBR.lb : d.role === 'cb' ? QBR.cb : QBR.fs) * (.7 + R() * .6) * (1 - QBR.spy * (o.spy || 0)); } carry(P, q, .15); return true;
+}
+// The widest way out of the pocket: away from the men in front of him, and not around the side a free rusher comes from.
+function hole(P) {
+  const q = P.qb; let y = q.y, m = -99; for (const a of [-10, -7.5, -5, -2.5, 0, 2.5, 5, 7.5, 10]) { const at = q.y + a; if (at < 3 || at > WIDE - 3) continue; let s = P.R() * .3 - Math.abs(a) * .14; for (const d of P.D) { if (d.x > P.los + 5 || d.x < q.x - 2) continue; const b = d.free && P.t < d.free; s -= Math.max(0, (b ? 2 : 3) - Math.abs(d.y - at)) * (b ? .5 : .9); if (d.free && !b && (d.y - q.y) * a > 0) s -= 1; } if (s > m) { m = s; y = at; } } return y;
+}
+// Hand the ball off on any pass play, before the snap or just after it. late: the swipe began in time and only ended after it, as long as the back is still behind the ball.
+const canHand = (P, late) => P.o.call !== 'run' && ['pre', 'live'].includes(P.phase) && (P.t <= HAND || !!late && P.t < HAND + .5 && P.rec[3].x < P.los - .5);
+function handoff(P, late) {
+  if (!canHand(P, late)) return false; if (P.phase === 'pre') snap(P); P.o.call = 'run'; P.qb.vx = 0; P.h0 = P.t; P.lane = P.cy + [-2, 0, 2][Math.floor(P.R() * 3)]; if (P.R() < .3) P.lane = P.cy + (P.R() < .5 ? -8.5 : 9);
   for (const d of P.D) if (d.role === 'dl' || d.role === 'ed') d.free = P.t + P.runFree() + (d.role === 'ed' ? .5 : 0); return true;
 }
 function snap(P) { if (P.phase === 'pre') { P.phase = 'live'; P.t = 0; } }
@@ -139,7 +160,8 @@ function cutOff(P, d, c, s, m) {
 // Moves whoever has the ball. Returns true when that ends the play.
 function carrier(P) {
   const c = P.car, run = P.o.call === 'run'; P.t2 += DT; let vy = 0; if (run && c.x < P.los + .5) vy = clamp((P.lane - c.y) * 2.2, -8, 8); vy = c.sy = (c.sy || 0) + (vy - (c.sy || 0)) * Math.min(1, DT * 9 * (P.ice || 1) ** 2);
-  let vx = legs(P, c, run) * (run ? Math.min(1, .62 + P.t2 * .7) : 1) * (run && c.x < P.los ? .9 : 1) * Math.sqrt(Math.max(.3, 1 - (vy * AR / c.sp) ** 2)); if (P.jt > 0) vy += stepOver(P); if (P.dive) { P.dive -= DT; vx = 7.5; vy = 0; if (P.dive <= 0) { c.x = Math.min(c.x, 110); c.x >= GOAL ? score(P) : down(P, 'dive'); return true; } }
+  let vx = legs(P, c, run) * (P.qbr ? Math.min(1, QBR.go + P.t2 * .5) : (run ? Math.min(1, .62 + P.t2 * .7) : 1) * (run && c.x < P.los ? .9 : 1)) * Math.sqrt(Math.max(.3, 1 - (vy * AR / c.sp) ** 2)); if (P.jt > 0) vy += stepOver(P); if (P.sl) { P.dive = Math.max(0, P.dive - DT); c.vx = 1.6 + 3.9 * P.dive / QBR.sl; c.vy = 0; c.x += c.vx * DT; if (!P.dive) down(P, 'slide'); return !P.dive; }
+  if (P.dive) { P.dive -= DT; vx = 7.5; vy = 0; if (P.dive <= 0) { c.x = Math.min(c.x, 110); c.x >= GOAL ? score(P) : down(P, 'dive'); return true; } }
   c.vx = vx; c.vy = vy; stride(c); c.x += vx * DT; c.y += vy * DT; if (c.x >= GOAL) { c.vy = c.sy; score(P); return true; } if (c.y < .2 || c.y > WIDE - .2) { c.vy = c.sy; down(P, 'oob'); return true; } return false;
 }
 // A kickoff coming to you. o: {ret, block, cover, lvl, rnd}. Same field, your own goal line is x = 0.
@@ -175,7 +197,7 @@ function step(P) {
   const run = o.call === 'run'; if (P.uc && P.phase === 'live' && !run) { const u = Math.min(1, P.t / .8); const x = P.los - 1.9 - 3.1 * u * u * (3 - 2 * u); qb.vx = (x - qb.x) / DT; qb.x = x; }
   if (run && P.phase === 'live') { const b = P.rec[3]; const k = P.t - (P.h0 || 0), T = .06 + Math.max(0, hyp(b.x - qb.x, (b.y - qb.y) * AR) - 1.5) * .02; b.vx = b.vy = 0; if (k > .2) P.toss = Math.min(1, (k - .2) / T); if (k > .2 + T) { P.toss = 0; carry(P, b, 0); } }
   for (const r of P.rec) { // routes, then chase a pass, then block
-    if (r === P.car || run && r.k === 'rb') continue;
+    if (r === P.car || run && r.k === 'rb' && !P.qbr) continue; if (P.sl && aside(P, r)) continue;
     if (P.ball && r === P.tgt) { const b = P.ball, m = P.mt && P.mt.t > b.t ? P.mt : { x: b.x1, y: b.y1, t: b.T }, left = Math.max(.05, m.t - b.t), dx = m.x - r.x, dy = m.y - r.y, l = hyp(dx, dy * AR); if (b.t > (P.bad ? .3 : .12)) { move(P, r, dx, dy, Math.min(r.sp * KN.bu, l / left), 11); continue; } }
     if (P.phase === 'run') { const d = near(D, r.x, r.y); if (d.e) { move(P, r, d.e.x - r.x, d.e.y - r.y, r.sp * .8, 6); if (d.d < 1 && !d.e.blk && R() < .03) { d.e.blk = 1; d.e.stun = .5; } } continue; }
     const w = r.path[r.i]; if (!w) { r.vx *= .9; r.vy *= .9; continue; } const dx = w[0] - r.x, dy = w[1] - r.y; if (hyp(dx, dy) < .5) { r.i++; if (r.i >= r.path.length && !r.stop) r.path.push([r.x + r.vx * 4, clamp(r.y + r.vy * 4, 1.2, WIDE - 1.2)]); }
@@ -191,9 +213,9 @@ function step(P) {
   }
   const c = P.car; if (c && carrier(P)) return; if (c) P.saw = (P.saw || c.vx) + (c.vx - (P.saw || c.vx)) * (P.slow > 0 ? 0 : DT * 4);
   for (const d of D) { // defenders
-    if (d.stun > 0) { d.stun -= DT; d.vx *= .8; d.vy *= .8; continue; } let tx, ty, s = d.sp + (c ? 0 : grip(o));
-    if (c) { const blocked = d.free && P.t < d.free; if (blocked) { if (run && d.dp) move(P, d, P.los + 2.75 - d.dp * .85 + Math.sin(P.t * 5 + d.wob) * .2 - d.x, (c.y - d.y) * .4, 1.1, 5); else move(P, d, .2, (c.y - d.y) * .5, run ? .9 : .4, 5); } else { if (run && !d.free && P.t - (P.h0 || 0) < KN.rd + (d.role === 'fs' ? 1.35 : d.role === 'cb' ? 1.3 : 1.12 - (o.real === 'box' ? .4 : 0) + (o.real === 'shell' ? .15 : 0))) { s *= .25; } s *= run ? KN.dr + (RUN.cr - KN.dr) * clamp((c.x - P.los - RUN.rs) / 10, 0, 1) : RUN.c0 + (RUN.ch - RUN.c0) * Math.min(1, P.t2 / RUN.ct); s *= P.hunt * (d.ch || (d.ch = 1 + (R() - .5) * RUN.cj)); [tx, ty] = cutOff(P, d, c, s, RUN.cu); move(P, d, tx - d.x, ty - d.y, s, P.slow > 0 && hyp(c.x - d.x, (c.y - d.y) * AR) < RUN.bn ? .2 : P.cool > .3 && d.x > c.x - RUN.fb && hyp(c.x - d.x, (c.y - d.y) * AR) < RUN.fr ? KN.jt : 8); }
-      if (hyp(c.x - d.x, c.y - d.y) < (blocked || P.slow > 0 ? .62 : .95) && P.imm <= 0 && !P.dive) { if (R() < clamp((blocked ? .6 : run ? .14 : .11) + (c.st - o.cover) / 180 - lvl * .004, .02, .6)) { d.stun = .85; P.imm = .12; P.brk = (P.brk || 0) + 1; } else { if (R() < .009 * (1 + wxp(P, 'rain') + wxp(P, 'snow') * .3) * (run && o.sec ? clamp(1 + (o.cover - o.sec) / 30, .35, 2) : 1)) return finish(P, o.call, { y: Math.min(99 - P.los, Math.round(c.x - P.los)), to: 1, spot: c.x, who: c.k }); P.by = d; return down(P, 'tackle'); } } continue; }
+    if (d.stun > 0) { d.stun -= DT; d.vx *= .8; d.vy *= .8; continue; } if (P.sl && aside(P, d)) continue; let tx, ty, s = d.sp + (c ? 0 : grip(o));
+    if (c) { const blocked = d.free && P.t < d.free; if (blocked) { if (run && d.dp) move(P, d, P.los + 2.75 - d.dp * .85 + Math.sin(P.t * 5 + d.wob) * .2 - d.x, (c.y - d.y) * .4, 1.1, 5); else move(P, d, .2, (c.y - d.y) * .5, run ? .9 : .4, 5); } else { if (P.qbr) { if (P.t - P.h0 < d.see) s *= .25; } else if (run && !d.free && P.t - (P.h0 || 0) < KN.rd + (d.role === 'fs' ? 1.35 : d.role === 'cb' ? 1.3 : 1.12 - (o.real === 'box' ? .4 : 0) + (o.real === 'shell' ? .15 : 0))) { s *= .25; } s *= P.qbr ? QBR.ch + QBR.sc * (o.spy || 0) + (QBR.cr - QBR.ch) * clamp((c.x - P.los - RUN.rs) / 10, 0, 1) : run ? KN.dr + (RUN.cr - KN.dr) * clamp((c.x - P.los - RUN.rs) / 10, 0, 1) : RUN.c0 + (RUN.ch - RUN.c0) * Math.min(1, P.t2 / RUN.ct); s *= P.hunt * (d.ch || (d.ch = 1 + (R() - .5) * RUN.cj)); [tx, ty] = cutOff(P, d, c, s, RUN.cu); move(P, d, tx - d.x, ty - d.y, s, P.slow > 0 && hyp(c.x - d.x, (c.y - d.y) * AR) < RUN.bn ? .2 : P.cool > .3 && d.x > c.x - RUN.fb && hyp(c.x - d.x, (c.y - d.y) * AR) < RUN.fr ? KN.jt : 8); }
+      if (hyp(c.x - d.x, c.y - d.y) < (blocked || P.slow > 0 ? .62 : .95) && P.imm <= 0 && !P.dive) { if (R() < clamp((blocked ? .6 : run ? .14 : .11) + (c.st - o.cover) / 180 - lvl * .004, .02, .6)) { d.stun = .85; P.imm = .12; P.brk = (P.brk || 0) + 1; } else { if (R() < (P.qbr ? QBR.fum : .009) * (1 + wxp(P, 'rain') + wxp(P, 'snow') * .3) * (P.qbr ? clamp(1 + (o.cover - (o.poise || o.qb)) / 40, .6, 1.6) : run && o.sec ? clamp(1 + (o.cover - o.sec) / 30, .35, 2) : 1)) return finish(P, o.call, { y: Math.min(99 - P.los, Math.round(c.x - P.los)), to: 1, spot: c.x, who: c.k }); P.by = d; return down(P, 'tackle'); } } continue; }
     if (d.role === 'dl' || d.role === 'bl' || d.role === 'ed') { if (P.t < d.free) { const g = Math.min(1, P.t / d.free); if (d.role !== 'bl') { d.x += (P.los + .45 - g * d.dp + Math.sin(P.t * 5 + d.wob) * .15 - d.x) * Math.min(1, DT * 9); d.y += ((qb.y + (d.hy - qb.y) * (1 - g * .42) - d.y) * 2.2 + Math.cos(P.t * 3.3 + d.wob) * .6) * DT; } else move(P, d, P.los + .8 - d.x, 0, 2, 5); } else move(P, d, qb.x - d.x, qb.y - d.y, d.sp, 7); if (P.phase === 'live' && hyp(qb.x - d.x, qb.y - d.y) < 1) { P.by = d; return finish(P, 'sack', { y: Math.round(Math.min(-3, qb.x - P.los)) }); } continue; }
     if (P.ball && P.ball.t > d.react) { const b = P.ball, dd = hyp(b.x1 - d.x, b.y1 - d.y); if (dd < 3.6 + (b.T - b.t) * d.sp * KN.cl) { move(P, d, b.x1 - d.x, b.y1 - d.y, s, 8); continue; } }
     const deep = o.real === 'shell'; if (d.role === 'fs') { let m = null, bx = -1e9; for (const r of P.rec) { const sc = r.x + r.vx * .8 - Math.abs(r.y - d.y) * (deep ? 1.1 : .6); if (r.k !== 'rb' && sc > bx) { bx = sc; m = r; } } tx = Math.max(m.x + (deep ? 6.5 : 3.8), P.los + (deep ? 13 : 10)); ty = d.hy + (m.y - d.hy) * (deep ? .75 : .55); move(P, d, tx - d.x, ty - d.y, s, 4); continue; }
@@ -232,6 +254,6 @@ function runBack(P) { // the thief runs for the other end zone and everyone on o
 }
 function score(P) { finish(P, P.o.call, { y: Math.ceil(100 - P.los), td: 1, who: P.car.k }); }
 function near(a, x, y) { let e = null, d = 99; for (const q of a) { const h = hyp(q.x - x, q.y - y); if (h < d) { d = h; e = q; } } return { e, d }; }
-const API = { RUN, KN, flat, glide, high, stand, ahead, kickReturn, rangeOf, WIDE, DT, SETS, TYPES, create, snap, handoff, step, throwTo, aim, risk, spec, act, maxRange, near, KN };
+const API = { QBR, HAND, canHand, canRun, takeOff, ballAt, RUN, KN, flat, glide, high, stand, ahead, kickReturn, rangeOf, WIDE, DT, SETS, TYPES, create, snap, handoff, step, throwTo, aim, risk, spec, act, maxRange, near, KN };
 if (typeof module !== 'undefined') module.exports = API; else root.Play = API;
 })(typeof self !== 'undefined' ? self : this);

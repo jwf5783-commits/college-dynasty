@@ -39,6 +39,9 @@ const F = {
   lie: '..........HHH...|..K.PPJJJHTHHH..|KCCPDPJJJHHSS...|KCCSPPJSSSSSM...|......JJ.S......',
   lieb: '..........HHH...|..K.PPJJJHTHHH..|KCCPDPJJJHHSS...|KCCSPPJSSBBSM...|......JJ.BB.....',
   dive: '..........HHH...|..KC...JJHTHHH..|.KCCPPJJJHHSSM..|...CPDPJJSSSBB..|.....PP..SSBBB..',
+  // the quarterback on the grass with his feet first, and sitting there afterwards
+  slide: '..HHH...........|.HTHHH..........|.HHSS...........|.HHSSMBB........|..JJSBBBB..KK...|.SJJSSBBPPSCK...|S..JJPPPPPSSCCKK.|....PPPPSSSCCCKK.',
+  slid: '....HHH.........|...HTHHH........|...HHSS.........|...HHSSM........|...JJJSM........|..JJJJBBB.......|..SJSSBBB..K....|..SJPPPPSSCCK...|.S.PPPPSSSCCCK..',
   kneel: '........HHH.....|.......HTHHH....|.......HHSS.....|......JHHSSM....|.....JJJJSM.....|....JJJJJSS.....|....JJJJ.SS.....|...PDPPP..S.....|...PDPSS..S.....|.KCCSS....S.....'
 }; for (const k in F) F[k] = F[k].split('|');
 const SK = ['#f0b98a', '#c98a5a', '#8a5432', '#5f3a24'], HR = ['#2a1a10', '#111111', '#6b3f1c', '#c89a3c', '#a5522a'];
@@ -53,6 +56,9 @@ function sheet(fr, kit, glow) {
 // The head dips when the legs pass each other, and a man with the ball runs lower and leaning in.
 // c0-c2: the sprint with both hands out for the ball.
 for (let i = 0; i < 3; i++) F['c' + i] = [...F.cat.slice(0, 9), ...F['r' + i].slice(9)];
+// q0-q2: a quarterback on the run. He stays upright, the ball high under one arm, and pumps the other.
+const QA = [['....JJJJBB......', '...SSJSBBB......', '...S.SSSB.......'], ['....JJJJBB......', '...SJJSBBB......', '..SSJSSSB.......'], ['.....JJJBB......', '....SJSBBB......', '....SSSSB.......']];
+for (let i = 0; i < 3; i++) F['q' + i] = [...F['r' + i].slice(0, 5), ...QA[i], '.....JJJJ.......', ...F['r' + i].slice(9)];
 for (const k of ['r0', 'c0', 'b0', 'b1', 'b2']) { const a = F[k]; a.splice(8, 1); if (k === 'b0') a.splice(8, 1); if (k[0] === 'b') for (let i = 0; i < 4; i++) a[i] = '.' + a[i].slice(0, -1); }
 function man(g, fr, x, y, kit, flip, glow) { const c = sheet(fr, kit, glow), w = c.width / 2, h = c.height; x = Math.round(x - w / 2); y = Math.round(y); const lo = F[fr].length < 9 ? 2 : 4; g.fillStyle = '#0000002e'; g.fillRect(x + lo, y - 1, w - lo * 2, 2); g.fillRect(x + lo + 1, y + 1, w - lo * 2 - 2, 1); g.drawImage(c, flip ? w : 0, 0, w, h, x, y - h + 1, w, h); }
 const kitOf = (t, home) => { const lum = h => parseInt(h.substr(1, 2), 16) * .3 + parseInt(h.substr(3, 2), 16) * .59 + parseInt(h.substr(5, 2), 16) * .11; return home ? { h: t.a, t: t.b, j: t.a, p: lum(t.b) > 90 ? t.b : '#e8e8e8', c: '#f1f1f1', d: lum(t.a) < 60 ? '#5a6070' : t.a, s: 0 } : { h: lum(t.a) > 215 ? t.b : t.a, t: '#ffffff', j: '#f4f4f4', p: '#f4f4f4', c: t.a, d: t.a, s: 0 }; };
@@ -876,6 +882,14 @@ const rnds = n => () => (n = n * 16807 % 2147483647) / 2147483647;
 // Grass seen from close by: bands, tufts and a few worn spots.
 function turf(b, x, y, w, h, s, day = 1) { const r = rnds(s), k = ['#4f9022', '#487f20', '#58a02a', '#3f761b']; b.R(k[0], x, y, w, h); for (let i = 0; i < w * h / 9; i++) { const a = x + Math.floor(r() * w), c = y + Math.floor(r() * h); b.R(k[1 + Math.floor(r() * 3)], a, c, 1, r() < .3 ? 2 : 1); } }
 const ink2 = k => lum(k) > 140 ? '#14161e' : '#ffffff', shirtN = k => { const a = lum(k.j), l = [k.t, k.d, k.h].find(q => q && q[0] === '#' && Math.abs(lum(q) - a) > 90); return l || ink2(k.j); };
+// The quarterback who slid: his feet may be over the line, the ball in his arms counts. N: where its nose is.
+function sitter(b, o, N, y, K, S, f) {
+  const { R, limbs, head, ball, num } = b, x = N - 8; for (const [d, e, w] of [[x - 44, y + 18, 84], [x - 36, y + 20, 70]]) R('#16330a80', d, e, w, 2);
+  limbs([[x - 6, y + 5, x + 14, y - 2, 7, 5.4, K.p], [x + 14, y - 2, x + 30, y + 4, 4.4, 3.4, K.c]]); limbs([[x + 32, y + 4, x + 35, y - 3, 3.4, 3, '#1b1d26']]); // the near leg is bent
+  limbs([[x - 6, y + 12, x + 18, y + 13, 7.2, 5.4, K.p], [x + 18, y + 13, x + 38, y + 13, 4.4, 3.4, K.c]]); limbs([[x + 40, y + 13, x + 43, y + 6, 3.4, 3, '#1b1d26']]);
+  limbs([[x - 34, y - 2, x - 46, y + 9, 4.6, 3.4, S], [x - 46, y + 9, x - 52, y + 15, 3.2, 2.7, S]]); limbs([[x - 34, y + 1, x - 10, y + 8, 10.4, 8.6, K.j]]); num(o.no || 1, x - 27, y + 8, shirtN(K), 1, f); head(x - 42, y - 10, -.35, K, o.sk % 4);
+  ball(x + .5, y, 0); limbs([[x - 29, y - 6, x - 15, y - 1, 4.4, 3.2, S], [x - 15, y - 1, x - 3, y + 4, 3, 2.6, S]]); limbs([[x - 2, y + 4, x + 2, y + 3, 2.6, 2.4, '#eef1f7']]);
+}
 // o: k side, fum, fd or goal; m the margin in yards, above zero when it is good for the man with the ball; kit his colours, foe the other team's; no his number; sk his skin; flip: he goes to the left; zone the colour of the end zone.
 function still(o) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), b = brush(g), { R, limbs, head, ball, num } = b, K = o.kit, F = o.foe, n = dots(o.m), ok = o.m > 0, S = SKN[o.sk % 4], S2 = SKN[(o.sk + 2) % 4], f = o.flip, seed = 11 + o.sk * 97 + (o.no || 0) * 13; if (f) { g.translate(W, 0); g.scale(-1, 1); }
@@ -896,17 +910,17 @@ function still(o) {
     b.each(70, kb - 10, 84, kb + 1, (p, q) => { const v = Math.hypot((p - 77) / 6.6, (q - (kb - 4.2)) / 5.4); return v > 1 ? 0 : v > .8 ? '#1a0f0a' : q > kb - 2 ? dn(S) : S; }); if (ok) { for (const x of [68, 71, 74, 78, 81, 84, 87]) R('#9ad65a', x, G - 1 - (x % 3 ? 0 : 1), 1, 2); if (n > 3) for (const [x, y] of [[66, G - 4], [88, G - 5], [90, G - 3], [63, G - 2]]) R('#c9b48a', x, y, 2, 1); }
     limbs([[20, 36, 44, hy + 2, 4.4, 3.6, S2], [44, hy + 2, 60, hy + 5, 3.4, 3, S2]]); limbs([[60, hy + 5, 64, hy + 4, 3, 3, '#eef1f7']]); head(26, 27, .1, F, (o.sk + 2) % 4); num(o.no || 1, 74, 33 - up * .8, shirtN(K), 0, f);
     const ax = 112, ay = 36 - up * .5; limbs([[88, 28 - up * .6, 98, ay + 3, 5, 3.8, K.j]]); head(96, 17 - up * .6, .5, K, o.sk % 4);
-    if (ok) { const d = Math.min(5, n - 1); ball(119 - d, ay - 1 + d * .3, -.35); limbs([[98, ay + 4, ax - 1, ay + 3, 3.6, 3, S]]); limbs([[ax, ay + 3, ax + 3 + d, ay + 2, 2.9, 2.6, '#eef1f7']]); }
-    else { limbs([[98, ay + 4, ax - 6, ay + 3, 3.6, 3, S]]); limbs([[ax - 5, ay + 3, ax - 3, ay + 2, 3, 2.8, '#eef1f7']]); ball(ax + 8 + n, ay - 1 - n * .3, 0); }
+    { const d = ok ? Math.min(5, Math.max(0, n - 2)) : 0, e = ok ? 0 : Math.max(0, n - 2); ball(119 - d + Math.min(13, e * 2), ay - 1 + d * .3 - e * .3, Math.min(0, e * .09 - .35)); limbs([[98, ay + 4, ax - 1 - e * .7, ay + 3, 3.6, 3, S]]); limbs([[ax - e * .7, ay + 3, ax + 3 + d - e * .8, ay + 2, 2.9, 2.6, '#eef1f7']]); } // up to two dots the ball looks the same either way, so the knee decides
   } else { // the ball and the line
     const goal = o.k === 'goal', L = 104, N = ok ? L - 1 + n : L - 1 - n, y = goal ? 40 : 45; turf(b, 0, 0, W, H, seed); R('#3c4660', 0, 0, W, 5); R('#eef4ea', 0, 5, W, 4); R('#c6d4be', 0, 9, W, 1); for (let x = L - 74; x < W; x += 37) if (Math.abs(x - L) > 3 && !(goal && x > L)) R('#cfe2c2', x, 10, 2, H);
     if (goal) { const z = o.zone || '#7a1f2b'; g.globalAlpha = .88; R(z, L + 6, 10, W, H); g.globalAlpha = 1; const r = rnds(seed); for (let i = 0; i < 90; i++) R(i % 2 ? '#00000022' : '#ffffff16', L + 6 + Math.floor(r() * 40), 10 + Math.floor(r() * 72), 2, 1); R('#ffffff', L, 10, 6, H); R('#dfe6d8', L + 5, 10, 1, H); R('#b8500c', L, 2, 6, 11); R('#ff8a2a', L, 2, 4, 11); R('#ffc48a', L, 2, 4, 2); }
     else { R('#ffe11e', L, 10, 4, H); R('#c9a800', L + 3, 10, 1, H); R('#20232e', L + 1, 0, 2, 12); R('#ff7a1e', L - 3, 0, 8, 7); R('#ffffff', L, 1, 2, 5); }
+    if (o.slide) sitter(b, o, N, y, K, S, f); else {
     const x = N - 8, a = goal ? 6 : 1; g.fillStyle = '#16330a80'; for (const [d, e, w] of [[x - 76, y + 17 + a, 62], [x - 66, y + 19 + a, 66], [x - 40, y + 21 + a, 40]]) g.fillRect(d, e, w, 2); if (goal) { g.fillStyle = '#16330a70'; g.fillRect(x - 5, y + 24, 9, 2); }
     limbs([[x - 92, 84, x - 66, 70, 13, 11, F.j]]); limbs([[x - 60, y + 2, x - 76, y - 8, 6, 4.8, K.p], [x - 76, y - 8, x - 90, y - 14, 4, 3.2, K.c]]); limbs([[x - 91, y - 15, x - 94, y - 21, 3.4, 3, '#1b1d26']]);
     limbs([[x - 60, y + 6, x - 78, y + 10, 6.6, 5, K.p], [x - 78, y + 10, x - 94, y + 7, 4, 3.4, K.c]]); limbs([[x - 95, y + 7, x - 101, y + 4, 3.4, 3, '#1b1d26']]);
     limbs([[x - 28, y - 7, x - 14, y - 9, 4.4, 3.2, S], [x - 14, y - 9, x - 8, y - 4, 3, 2.6, S]]); limbs([[x - 34, y + 1, x - 56, y + 4, 10, 8.4, K.j]]); num(o.no || 1, x - 44, y + 2, shirtN(K), 1, f); limbs([[x - 58, y + 22, x - 64, y + 10, 4.2, 3.4, S2], [x - 64, y + 10, x - 56, y + 1, 3.2, 2.8, S2]]); limbs([[x - 56, y + 1, x - 53, y - 1, 2.8, 2.6, '#eef1f7']]); head(x - 58, y + 26, -.5, F, (o.sk + 2) % 4);
-    ball(x + .5, y, 0); limbs([[x - 31, y + 7, x - 18, y + 9, 4.6, 3.4, S], [x - 18, y + 9, x - 9, y + 4, 3.2, 2.7, S]]); limbs([[x - 7, y + 3, x - 4, y + 3, 2.5, 2.3, '#eef1f7']]); limbs([[x - 7, y - 4, x - 5, y - 4, 2.4, 2.2, '#eef1f7']]); head(x - 22, y - 1, .1, K, o.sk % 4);
+    ball(x + .5, y, 0); limbs([[x - 31, y + 7, x - 18, y + 9, 4.6, 3.4, S], [x - 18, y + 9, x - 9, y + 4, 3.2, 2.7, S]]); limbs([[x - 7, y + 3, x - 4, y + 3, 2.5, 2.3, '#eef1f7']]); limbs([[x - 7, y - 4, x - 5, y - 4, 2.4, 2.2, '#eef1f7']]); head(x - 22, y - 1, .1, K, o.sk % 4); }
   }
   if (o.wx === 'snow' || o.wx === 'rain') { const r = rnds(seed + 5); for (let i = 0; i < 26; i++) { const x = Math.floor(r() * W), y = Math.floor(r() * 34); o.wx === 'snow' ? R('#ffffff', x, y, 1, 1) : R('#c9dcf080', x, y, 1, 3); } } return c;
 }
