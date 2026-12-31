@@ -61,7 +61,22 @@ const QA = [['....JJJJBB......', '...SSJSBBB......', '...S.SSSB.......'], ['....
 for (let i = 0; i < 3; i++) F['q' + i] = [...F['r' + i].slice(0, 5), ...QA[i], '.....JJJJ.......', ...F['r' + i].slice(9)];
 for (const k of ['r0', 'c0', 'b0', 'b1', 'b2']) { const a = F[k]; a.splice(8, 1); if (k === 'b0') a.splice(8, 1); if (k[0] === 'b') for (let i = 0; i < 4; i++) a[i] = '.' + a[i].slice(0, -1); }
 function man(g, fr, x, y, kit, flip, glow) { const c = sheet(fr, kit, glow), w = c.width / 2, h = c.height; x = Math.round(x - w / 2); y = Math.round(y); const lo = F[fr].length < 9 ? 2 : 4; g.fillStyle = '#0000002e'; g.fillRect(x + lo, y - 1, w - lo * 2, 2); g.fillRect(x + lo + 1, y + 1, w - lo * 2 - 2, 1); g.drawImage(c, flip ? w : 0, 0, w, h, x, y - h + 1, w, h); }
-const kitOf = (t, home) => { const lum = h => parseInt(h.substr(1, 2), 16) * .3 + parseInt(h.substr(3, 2), 16) * .59 + parseInt(h.substr(5, 2), 16) * .11; return home ? { h: t.a, t: t.b, j: t.a, p: lum(t.b) > 90 ? t.b : '#e8e8e8', c: '#f1f1f1', d: lum(t.a) < 60 ? '#5a6070' : t.a, s: 0 } : { h: lum(t.a) > 215 ? t.b : t.a, t: '#ffffff', j: '#f4f4f4', p: '#f4f4f4', c: t.a, d: t.a, s: 0 }; };
+// How different two colors look to the eye: 0 the same, about 100 black and white.
+const labs = {}, lab = h => labs[h] || (labs[h] = (() => { const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(h.substr(i, 2), 16) / 255; return v > .04045 ? ((v + .055) / 1.055) ** 2.4 : v / 12.92; }), f = v => v > .008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116, y = f(.2126 * r + .7152 * g + .0722 * b); return [116 * y - 16, 500 * (f((.4124 * r + .3576 * g + .1805 * b) / .95047) - y), 200 * (y - f((.0193 * r + .1192 * g + .9505 * b) / 1.08883))]; })()), far = (a, b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
+// The sets a player can pick: h home, a away, b alternate (second color), c all color, w all white, or x and three digits for jersey, pants and helmet of his own.
+const WH = '#f4f4f4', BK = '#1c1e24', GY = '#7d8590', TURF = '#4c8d20', isSet = s => /^([habcw]|x[0-3][0-2][0-2])$/.test(s), deep = c => { for (let i = 0; i < 20 && far(c, TURF) < 34; i++) c = '#' + [1, 3, 5].map(k => Math.round(parseInt(c.substr(k, 2), 16) * .9).toString(16).padStart(2, '0')).join(''); return c; };
+// A white, silver or missing second color is no alternate jersey: then it is black, or gray when the school is black. Nobody is green on green from head to toe.
+function suit(t, s) {
+  if (s === 'h' || s === 'a') return kitOf(t, s === 'h'); const a = t.a, b = t.b, first = (l, k, n = 30) => l.find(c => far(c, k) >= n) || GY, alt = [b, BK].find(c => far(c, WH) >= 30 && far(c, a) >= 30) || GY;
+  let [j, p, h] = s === 'b' ? [alt, a, a] : s === 'c' ? [a, a, a] : s === 'w' ? [WH, WH, WH] : [[a, WH, b, BK][+s[1]], [a, WH, b][+s[2]], [a, WH, b][+s[3]]]; if (far(j, TURF) < 32 && far(p, TURF) < 32) { j = deep(j); p = deep(p); }
+  return { h, t: first(h === a ? [b, WH, BK] : [a, b, BK], h), j, p, c: s === 'c' ? p : s === 'w' ? '#f1f1f1' : first(['#f1f1f1', a, BK], p), d: first([a, b, WH], p), n: first([b, a, WH, BK], j, 45), s: 0 }; // n: the number on the shirt, in the big pictures
+}
+// What both teams wear. The others keep their usual look unless it is too close to the set he picked: then they take their other one, and after that a helmet that is not his. No set picked: the usual look.
+const duo = (me, o, home, s, snow) => {
+  const k = kitOf(me, home, s), n0 = kitOf(o, !home); if (!isSet(s)) return [k, n0]; const l = [n0, kitOf(o, home), suit(o, 'b'), suit(o, 'x300')], q = c => far(c.j, k.j), n = l.find(c => q(c) >= 45) || l.sort((a, b) => q(b) - q(a))[0];
+  if (far(n.h, k.h) < 30) { const m = [snow ? '#56607a' : WH, o.b, o.a, BK, GY]; n.h = m.find(c => far(c, k.h) >= 30) || WH; n.t = [o.a, o.b, WH, BK].find(c => far(c, n.h) >= 30); } return [k, n];
+};
+const kitOf = (t, home, set) => { if (set && isSet(set)) return suit(t, set); const lum = h => parseInt(h.substr(1, 2), 16) * .3 + parseInt(h.substr(3, 2), 16) * .59 + parseInt(h.substr(5, 2), 16) * .11; return home ? { h: t.a, t: t.b, j: t.a, p: lum(t.b) > 90 ? t.b : '#e8e8e8', c: '#f1f1f1', d: lum(t.a) < 60 ? '#5a6070' : t.a, s: 0 } : { h: lum(t.a) > 215 ? t.b : t.a, t: '#ffffff', j: '#f4f4f4', p: '#f4f4f4', c: t.a, d: t.a, s: 0 }; };
 
 // Sideline: crowd, cheerleaders, band, cameras, coaches. One long strip that scrolls with the field.
 // The stands and the sideline, painted once and fixed to the field: x 0 is 16 yards behind the left goal line, ten pixels to the yard.
@@ -83,6 +98,66 @@ const leads = new Map(); function lead(top, k, hr, i, pose) {
   else { F(x, y, o); R(sk, x + 2, y + 11, 2, 2); R(sk, x + 5, y + 11, 2, 2); if (pose) { P(x, y + 4); P(x + 5, y + 4); } else { P(x - 2, y + 7); P(x + 7, y + 7); } }
   if (leads.size > 400) leads.clear(); leads.set(key, c); return c;
 }
+// How the home stadium looks. yard({ lv, worn, fans, wet, nm }) before strip() and mob(): lv 1 to 10 boxes, worn how many boxes were lost since the best days, fans 0 to 100, wet a grey sky, nm the word on the big board.
+// Four steps: a low stand with gaps and trees behind it, the ordinary stand, a second tier with flags and lights, a closed bowl with suites and big boards.
+let YD = { lv: 5, worn: 0, fans: 100, st: 1 }; const yard = o => o ? YD = { worn: 0, fans: 100, ...o, st: o.lv < 4 ? 0 : o.lv < 7 ? 1 : o.lv < 9 ? 2 : 3 } : YD;
+const tone = (h, k, f) => '#' + [1, 3, 5].map(i => { const a = parseInt(h.substr(i, 2), 16); return Math.round(a + (parseInt(k.substr(i, 2), 16) - a) * f).toString(16).padStart(2, '0'); }).join('');
+// Paints the stands down to the grass (rows 0 to 30; the score bar hides the first nine). k: 0 and 1 jumping by turns, 2 most seats empty, 3 as usual, 4 arms up. Only the people differ between them, so blocks of them can be swapped. false: it is the ordinary stand in good shape, which strip() and mob() paint themselves.
+function house(R, a, b, k, dark) {
+  const { st, lv, worn, fans, wet, nm } = YD, w = Math.min(3, worn), thin = Math.max(0, 60 - fans) / 60 * .4; if (st === 1 && !w && !thin) return false;
+  const N = 1320, lum = h => parseInt(h.substr(1, 2), 16) * .3 + parseInt(h.substr(3, 2), 16) * .59 + parseInt(h.substr(5, 2), 16) * .11, alt = lum(a) > 200 ? b : '#f4f4f4', shirts = dark ? ['#08080c', '#08080c', '#101016', '#181820'] : [a, a, a, a, a, alt, alt, alt, b], lit = [];
+  let s = 29; const r = () => { s = s + 1831565813 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, n = m => Math.floor(r() * m), p = l => l[n(l.length)], P = h => w ? tone(h, '#8f8570', .14 + .12 * w) : h, SEAT = P(st > 1 ? tone(a, '#1b2240', .62) : '#39426a'), STEP = P('#8d9ab8'), EMPTY = P('#59648c');
+  // One tier: rows of people from x0 to x1, z wide each: 7 close by, 5, 3 and 2 farther away. An aisle every q pixels.
+  const tier = (x0, x1, ys, z, q = 137) => { for (const [j, y0] of ys.entries()) for (let x = x0 + (j % 2 ? z >> 1 : 0), i = 0; x + z <= x1; i++) {
+    const f = r(), g = r(), sk = p(SK), hr = p(HR), t = p(shirts), v = r(), e = r(), X = x, y = y0 - (k < 2 && i % 2 === k ? z > 5 ? 2 : 1 : 0); x += z + (z > 2 && r() < .4) + (z < 3); if ((X + 40) % q < (z > 5 ? 11 : z > 2 ? 5 : 3)) continue;
+    if (f < w * .035) { R('#1a1e30', X, y0 + (z > 2), z, z > 5 ? 5 : 2); if (z > 2) { R('#7a4522', X, y0 + (z > 5 ? 5 : 2), 1, 1); R('#7a4522', X + z - 1, y0 + (z > 5 ? 5 : 2), 1, 1); } continue; }
+    if (g < thin || k === 2 && e > .27) { if (z > 5) { R(EMPTY, X + 1, y0 + 3, 5, 1); R(P('#465078'), X + 1, y0 + 4, 5, 2); } else R(EMPTY, X, y0 + 1, z - 1, 1); continue; }
+    const up = k < 2 ? v < .86 : v < (k > 3 ? .55 : .16); if (dark && g > .94) lit.push([X + z - 1, y + 1, z > 3 ? 2 : 1]);
+    if (z > 5) { R(hr, X + 2, y, 3, 1); R(sk, X + 2, y + 1, 3, 2); R(hr, X + 2, y + 1, 1, 1); R(t, X + 1, y + 3, 5, 4); R(t, X, y + 4, 7, 2); R(sk, X + 3, y + 3, 1, 1); if (up) { R(sk, X, y - 1, 1, 5); R(sk, X + 6, y - 1, 1, 5); } else { R(sk, X, y + 5, 1, 2); R(sk, X + 6, y + 5, 1, 2); } }
+    else if (z > 3) { R(hr, X + 1, y, 3, 1); R(sk, X + 1, y + 1, 3, 1); R(t, X, y + 2, 5, 3); if (up) { R(sk, X, y - 1, 1, 3); R(sk, X + 4, y - 1, 1, 3); } }
+    else if (z > 2) { R(v < .5 ? hr : sk, X + 1, y, 1, 1); R(t, X, y + 1, 3, 2); if (up) { R(sk, X, y, 1, 1); R(sk, X + 2, y, 1, 1); } }
+    else { R(up ? sk : hr, X, y, 1, 1); R(t, X, y + 1, 2, 1); } } for (let x = q - 40; x < x1; x += q) if (x >= x0) for (let y = ys[0]; y < ys[ys.length - 1] + (z > 5 ? 7 : 3); y += z > 5 ? 3 : 2) R(STEP, x + 1, y, z > 5 ? 7 : z > 2 ? 3 : 2, 1); };
+  const lamps = (x, y, c, h) => { R('#ffffff30', x - 2, y - 2, c * 3 + 5, h * 3 + 4); R('#161c34', x, y - 1, c * 3 + 1, h * 3 + 1); for (let i = 0; i < c; i++) for (let j = 0; j < h; j++) R(w && (i * 7 + j * 3 + x) % 10 < w * 2 ? '#4a5270' : '#fffbe0', x + 1 + i * 3, y + j * 3, 2, 2); }, flag = (x, y, c, h) => { const l = 8 - w; R('#e4e9f2', x, y - 1, 1, h + 1); R(c, x + 1, y, l, 4); R(c, x + l + 1, y, 2, 1); R(c, x + l + 1, y + 3, 2, 1); R(c === b ? a : b, x + 1, y + 1, l, 1); };
+  // Sky, hills and trees. From row 12 down there is only green, so that the show before a game can use it under any sky.
+  const out = (x0, x1) => { const c = dark ? ['#070b20', '#0f1a34', '#0c1a22', '#0a1410', '#10201a'] : wet ? ['#8492a4', '#a3aebb', '#5f7482', '#2f5530', '#3f6a3a'] : ['#6db4ea', '#a4d6f6', '#6f9cb0', '#2f6a28', '#4a8a34']; R(c[0], x0, 0, x1 - x0, 8); R(c[1], x0, 8, x1 - x0, 6); if (!dark && !wet) for (let x = x0 + 30; x < x1 - 20; x += 118) { R('#ffffff', x, 5, 22, 3); R('#ffffff', x + 5, 3, 11, 8); R('#ffffff', x - 4, 7, 32, 2); }
+    for (let x = x0; x < x1; x += 2) { const h = Math.round(11.2 + 1.8 * Math.sin(x / 31) + 1.2 * Math.sin(x / 13 + 2)); R(c[2], x, Math.min(12, h), 2, 24 - h); } R(c[3], x0, 13, x1 - x0, 11); for (let x = x0, i = 0; x < x1; x += 9 + i * 5 % 6, i++) { R(c[3 + i % 2], x, 13 - i * 7 % 3, 8, 6); } return c; };
+  const tree = (x, y, c) => { R('#4a3018', x + 5, y + 9, 3, 16 - y); R(c[3], x + 1, y + 2, 11, 9); R(c[3], x + 3, y, 7, 12); R(c[3], x, y + 4, 13, 5); R(c[4], x + 3, y + 1, 5, 3); R(c[4], x + 1, y + 4, 4, 2); R(c[4], x + 7, y + 5, 3, 2); };
+  let wall = P('#262d49'), rail = P('#8d9ab8');
+  if (!st) {
+    const c = out(0, N), Q = 228, gap = 118 - lv * 22, x0 = 660 - (Q - gap) / 2 - Q * 3, G = P('#3c7020'); wall = dark ? '#16301a' : G; rail = P('#aab4c8');
+    for (let i = 0; i < 7; i++) { const x = Math.round(x0 + i * Q), l = Q - gap; for (let t = 0; t * 17 < gap - 12; t++) tree(x + l + 5 + t * 17, 9 + (i + t) * 5 % 3, c); R(dark ? '#16301a' : '#4f8a28', x + l, 22, gap, 2);
+      { const u = x + l + (gap >> 1); R('#6b4a2a', u, 8, 2, 16); lamps(u - 5, 11, 4, 1); } R(STEP, x, 15, l, 1); R(P('#59648c'), x, 16, l, 8); for (let u = x; u < x + l; u += 12) R(P('#465078'), u, 16, 1, 8); R(STEP, x, 20, l, 1); tier(x + 2, x + l - 1, [13, 18], 7, 1e6); R(STEP, x - 1, 13, 1, 11); R(STEP, x + l, 13, 1, 11); }
+  } else if (st === 1) { R(SEAT, 0, 0, N, 24); for (const y of [5, 11, 17]) R(P('#2b3352'), 0, y - 1, N, 1); tier(-1, N, [5, 11, 17], 7); }
+  else if (st === 2) {
+    out(0, N); wall = P(tone(a, '#0b0f20', .45)); rail = P(alt); const x0 = 190, x1 = N - 190; R(SEAT, x0, 0, x1 - x0, 16); R(tone(SEAT, '#000000', .3), 0, 16, N, 8); tier(x0 + 2, x1 - 1, [0, 3, 6, 9], 3, 96); for (const x of [x0 - 3, x1]) R(P('#a9b4cc'), x, 0, 3, 13); R(P(alt), 0, 12, N, 1); R(P(a), 0, 13, N, 3); for (let x = 4; x < N; x += 14) R(P(b), x, 14, 6, 1); R('#00000060', 0, 16, N, 1); tier(0, N, [17, 21], 5, 137);
+    for (const x of [96, 330, 566, 734, 970, 1204]) { lamps(x, 10, 9, 1); } for (let x = 214, i = 0; x < x1 - 9; x += lv > 7 ? 47 : 94, i++) flag(x, 10, i % 2 ? b : a, 5); for (const x of [40, 150, 1160, 1270]) flag(x, 10, x % 20 ? a : b, 6);
+  } else {
+    R(SEAT, 0, 0, N, 24); R(P('#161c34'), 0, 0, N, 5); R(P('#59648c'), 0, 4, N, 1); for (let x = 0; x < N; x += 12) R(P('#3b4460'), x, 1, 6, 2); tier(0, N, [5, 7, 9, 11], 2, 66); R(P(b), 0, 13, N, 1); for (let x = 0; x < N; x += 16) R(P(a), x, 13, 8, 1);
+    R(P('#dfe5f0'), 0, 14, N, 5); for (let x = 1, i = 0; x < N; x += 13, i++) { R(w && i * 7 % 10 < w ? '#2a3150' : i % 5 === 3 ? '#8cc4ea' : '#ffdf8a', x, 15, 11, 3); R('#6a4a20', x + 2 + i * 3 % 4, 16, 2, 2); if (i % 3) R('#6a4a20', x + 7, 16, 2, 2); } tier(0, N, [19, 21], 3, 99); wall = '#0d1122'; rail = P('#dfe5f0');
+    const L = lv > 9 ? 112 : 88; for (const m of [160, 410, 910, 1160]) { const l = m % 500 === 410 ? L : 46, x = m - l / 2; R('#0a0d18', x - 2, 2, l + 4, 21); R(P('#8d9ab8'), x - 2, 22, l + 4, 1); R(P(a), x, 9, l, 12); R('#ffffff28', x, 9, l, 2); if (l < 50) { lamps(x + 6, 11, 11, 3); continue; } R(P(b), x, 19, l, 2); R.word && R.word(nm || 'HOME', m, 18, l - 8, lum(a) > 150 ? '#10142a' : '#ffffff'); }
+    for (let x = 24, i = 0; x < N; x += 58, i++) if (Math.abs(x - 410) > 68 && Math.abs(x - 910) > 68) flag(x, 10, i % 2 ? b : a, 6);
+  }
+  if (dark) { R('#04061c60', 0, 0, N, 24); for (const [x, y, z] of lit) { R('#fff6cc40', x - 1, y - 1, z + 2, z + 2); R('#fffbe8', x, y, z, z); } }
+  // The wall in front: a fence, blue boards, pads in the school color, or one long screen.
+  R(rail, 0, 24, N, st ? 2 : 1); R(wall, 0, st ? 26 : 25, N, st ? 5 : 6);
+  if (!st) { for (let x = 0; x < N; x += 2) R('#ffffff2e', x, 26 + x / 2 % 2 * 2, 1, 1); for (let x = 5; x < N; x += 16) R(rail, x, 24, 1, 7); for (let i = -3; i < 4; i++) { R(P(a), 660 + i * 228 - 24, 26, 48, 4); R(P(b), 660 + i * 228 - 24, 29, 48, 1); } }
+  if (st === 2) for (let x = 0; x < N; x += 44) R('#00000040', x, 26, 1, 5);
+  if (st === 3) for (let x = 0, i = 0; x < N; x += 66, i++) { R(P(i % 3 ? a : alt), x + 1, 27, 64, 3); for (let u = 6; u < 60; u += 9) R(i % 3 ? '#ffffff70' : P(a), x + u, 28, 5, 1); }
+  // Wear: rust on the rails, paint coming off the wall, weeds under it.
+  for (let i = 0; i < w * 55; i++) { const x = n(N), y = p(st > 1 ? [15, 24, 24, 26, 27] : [24, 24, 26, 27]), l = 2 + n(4); R('#8a4a1e', x, y, l, 1); R('#5e3214', x + 1, y + 1, 1, 1 + n(3)); } for (let i = 0; i < w * 34; i++) { const x = n(N), y = 26 + n(3); R('#a39c8c', x, y, 2 + n(4), 1); R('#a39c8c', x + 1, y + 1, 2, 1); } for (let i = 0; i < w * 26; i++) { const x = n(N); R('#6c9a34', x, 28, 1, 3); R('#4f7a24', x + 1, 29, 1, 2); }
+  return true;
+}
+// The same stadium from far away, 90 by 34, for the menus: a picture address, kept.
+const SPC = new Map(); function stadPic(lv, worn, a, b) {
+  const key = [lv, worn, a, b].join(); if (SPC.has(key)) return SPC.get(key); const c = document.createElement('canvas'); c.width = 90; c.height = 34; const g = c.getContext('2d'), R = (k, x, y, w, h) => { g.fillStyle = k; g.fillRect(x, y, w, h); }, st = lv < 4 ? 0 : lv < 7 ? 1 : lv < 9 ? 2 : 3, w = Math.min(3, worn || 0), P = h => w ? tone(h, '#8f8570', .14 + .12 * w) : h; let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  R('#6db4ea', 0, 0, 90, 14); R('#a4d6f6', 0, 14, 90, 12); R('#ffffff', 8, 4, 12, 2); R('#ffffff', 11, 3, 6, 1); R('#ffffff', 66, 6, 11, 2); for (let x = 0; x < 90; x += 7) { const h = 5 + x * 3 % 4; R('#2f6a28', x, 26 - h, 6, h); R('#4a8a34', x + 1, 26 - h, 3, 2); }
+  // A stand: rows of dots, wider at the top.
+  const deck = (y, h, l, t) => { for (let j = 0; j < h; j++) { const v = l + (h - j) * t, x = Math.round(45 - v / 2), W = Math.round(v); R(P('#39426a'), x, y + j, W, 1); for (let i = j % 2; i < W; i += 2) { const q = r(); if (q < w * .05) R('#12162a', x + i, y + j, 2, 1); else if (j % 3 < 2) R(P([a, a, a, '#f4f4f4', b][Math.floor(r() * 5)]), x + i, y + j, 1, 1); } } }, lamp = (x, y) => { R('#59648c', x + 2, y, 1, 26 - y); R('#161c34', x, y, 6, 4); for (const i of [0, 2, 4]) for (const j of [0, 2]) R(w && (i + j + x) % 5 < w ? '#4a5270' : '#fffbe0', x + i, y + j, 1, 1); };
+  if (!st) { deck(20, 5, 22 + lv * 7, .6); lamp(10, 13); } else if (st === 1) { lamp(8, 8); lamp(76, 8); deck(14, 11, 44 + lv * 2, 1); } else if (st === 2) { lamp(4, 3); lamp(80, 3); deck(7, 7, 60, 1.4); R(P('#dfe5f0'), 14, 14, 62, 2); deck(16, 9, 62, 1.2); } else { deck(6, 7, 82, 1); R(P('#dfe5f0'), 1, 13, 88, 4); for (let x = 3; x < 87; x += 4) R(w && x % 5 < w ? '#2a3150' : '#ffdf8a', x, 14, 3, 2); deck(17, 8, 78, 1.2); lamp(1, 1); lamp(83, 1); const l = lv > 9 ? 34 : 26, x = 45 - l / 2; R('#0a0d18', x - 1, 1, l + 2, 11); R(P(a), x, 2, l, 9); R(P(b), x, 8, l, 2); R('#ffffff', x + 4, 4, l - 8, 2); }
+  if (st > 1) for (let x = st > 2 ? 11 : 16; x < 80; x += st > 2 ? 9 : 14) { if (st > 2 && x > 25 && x < 63) continue; R('#d6dcea', x, 2, 1, 5); R(x % 2 ? a : b, x + 1, 2, 4 - w, 2); }
+  R(st ? P('#262d49') : P('#aab4c8'), 0, st ? 25 : 26, 90, st ? 2 : 1); for (let i = 0; i < w * 5; i++) R('#8a4a1e', Math.floor(r() * 88), 24 + Math.floor(r() * 3), 2, 1); R('#4f9022', 0, 27, 90, 7); for (let x = 0; x < 90; x += 18) R('#487f20', x, 27, 9, 7); R('#e4efda', 0, 28, 90, 1); for (let x = 8; x < 90; x += 18) R('#d3e6c6', x, 29, 1, 5);
+  const u = c.toDataURL(); if (SPC.size > 60) SPC.clear(); SPC.set(key, u); return u;
+}
 // dark: the blackout, everyone in the stands in black with a few phone lights.
 function strip(a, b, up, dark) {
   const c = document.createElement('canvas'), N = 1320; c.width = N; c.height = 54; const g = c.getContext('2d'), R = (k, x, y, W, h) => { g.fillStyle = k; g.fillRect(x, y, W, h); }, F = folk(R); let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647, n = m => Math.floor(r() * m), p = l => l[n(l.length)];
@@ -91,7 +166,7 @@ function strip(a, b, up, dark) {
   for (const [j, y] of [5, 11, 17].entries()) for (let x = j % 2 ? 3 : -1; x < N; x += 7 + (n(3) > 0)) { const fr = r(), sk = p(SK), t = p(dark ? ['#08080c', '#08080c', '#08080c', '#08080c', '#101016', '#101016', '#101016', '#181820', '#181820'] : [a, a, a, a, a, alt, alt, alt, b]), hr = p(HR), wave = r() < (up ? .55 : .16), foam = r() < .05; if ((x + 40) % 137 < 11 || fr > .985) continue; R(hr, x + 2, y, 3, 1); R(sk, x + 2, y + 1, 3, 2); R(hr, x + 2, y + 1, 1, 1); R(t, x + 1, y + 3, 5, 4); R(t, x, y + 4, 7, 2); R(sk, x + 3, y + 3, 1, 1); if (dark && fr < .06) lit.push([x + 6, y + 1]); if (wave) { R(sk, x, y, 1, 4); R(sk, x + 6, y, 1, 4); if (foam) R('#f6a02c', x - 1, y - 2, 3, 3); } else { R(sk, x, y + 5, 1, 2); R(sk, x + 6, y + 5, 1, 2); } }
   for (let x = 97; x < N; x += 137) for (let y = 3; y < 24; y += 3) R('#8d9ab8', x + 1, y, 7, 1);
   if (dark) { R('#04061c60', 0, 0, N, 24); for (const [x, y] of lit) { R('#fff6cc40', x - 1, y - 1, 4, 4); R('#fffbe8', x, y, 2, 2); } }
-  R('#8d9ab8', 0, 24, N, 2); R('#262d49', 0, 26, N, 5); R('#2f5a30', 0, 31, N, 1); R('#4f9022', 0, 32, N, 22); for (let i = 0; i < 1500; i++) R(p(['#45801e90', '#58a02a90', '#54702060']), n(N), 32 + n(22), 2, 1);
+  R('#8d9ab8', 0, 24, N, 2); R('#262d49', 0, 26, N, 5); R.word = word(g); house(R, a, b, up ? 4 : 3, dark); R('#2f5a30', 0, 31, N, 1); R('#4f9022', 0, 32, N, 22); for (let i = 0; i < 1500; i++) R(p(['#45801e90', '#58a02a90', '#54702060']), n(N), 32 + n(22), 2, 1);
   for (let x = 0; x < N; x += 14) R('#c9b81e', x, 47, 9, 1); for (let x = 0; x < N; x += 7) if (x < 500 || x > 820) R('#e4efda', x, 51, 5, 1);
   const M = 660, sk = () => p(SK), hr = () => p(['#2a1a10', '#16181f', '#6b3f1c', '#d8b04a']), helm = (x, y) => { R('#f4f4f4', x, y, 5, 3); R(a, x + 1, y, 1, 3); R('#8d9ab8', x + 4, y + 2, 2, 1); };
   // Around midfield: cooling fans, benches, the drinks table, helmet racks and the team waiting to go in.
@@ -109,12 +184,14 @@ function strip(a, b, up, dark) {
     { const x = at(580, 25); R('#59648c', x, 33, 25, 12); R('#1c2136', x + 1, 34, 23, 10); g.fillStyle = '#c9d2e2'; g.font = '6px RB,PS,monospace'; g.fillText('SDtv', x + 3, 42); } for (const d of [613, 626]) F(at(d), 34, { cap: '#1e9be0', sk: sk(), top: '#262d49', leg: '#262d49' }); }
   return c;
 }
+// A word as wide as the board lets it be.
+const word = g => (t, x, y, l, c) => { let z = 9; g.save(); g.textAlign = 'center'; g.fillStyle = c; do g.font = z + 'px RB,PS,monospace'; while (g.measureText(t).width > l && --z > 5); g.fillText(t, x, y, l); g.restore(); };
 // The stands alone, for a loud night and for an empty one: 0 and 1 everybody up and jumping by turns, 2 most of the seats empty. The same people in the same seats as in strip().
 function mob(a, b, dark) {
   const N = 1320, lum = h => parseInt(h.substr(1, 2), 16) * .3 + parseInt(h.substr(3, 2), 16) * .59 + parseInt(h.substr(5, 2), 16) * .11, alt = lum(a) > 200 ? b : '#f4f4f4', shirts = dark ? ['#08080c', '#08080c', '#08080c', '#08080c', '#101016', '#101016', '#101016', '#181820', '#181820'] : [a, a, a, a, a, alt, alt, alt, b];
   return [0, 1, 2].map(k => {
     const c = document.createElement('canvas'); c.width = N; c.height = 24; const g = c.getContext('2d'), R = (q, x, y, w, h) => { g.fillStyle = q; g.fillRect(x, y, w, h); }; let s = 11, i = 0; const r = () => (s = s * 16807 % 2147483647) / 2147483647, n = m => Math.floor(r() * m), p = l => l[n(l.length)], lit = [];
-    R('#39426a', 0, 0, N, 24); for (const y of [5, 11, 17]) R('#2b3352', 0, y - 1, N, 1);
+    R.word = word(g); if (house(R, a, b, k, dark)) return c; R('#39426a', 0, 0, N, 24); for (const y of [5, 11, 17]) R('#2b3352', 0, y - 1, N, 1);
     for (const [j, y0] of [5, 11, 17].entries()) for (let x = j % 2 ? 3 : -1; x < N; x += 7 + (n(3) > 0)) {
       const fr = r(), sk = p(SK), t = p(shirts), hr = p(HR), w = r(), foam = r() < .05, z = i++, y = y0 - (k < 2 && z % 2 === k ? 2 : 0); if ((x + 40) % 137 < 11 || fr > .985) continue;
       if (k > 1 && (z * 7 + (z >> 3) * 5) % 11 > 2) { R('#59648c', x + 1, y + 3, 5, 1); R('#465078', x + 1, y + 4, 5, 2); continue; }
@@ -378,37 +455,50 @@ const turf = (() => {
     const w = Math.ceil(wide(s, 1) / 2) + 9, h = 21, R = (k, a, b, l, m) => q(k, x + a, y + b, l, m); for (const v of [-1, 1]) for (let i = 0; i < 15; i++) { const a = v < 0 ? -w - 9 + i : w + 8 - i, n = Math.max(0, 5 - i) * 2; R(dk(c, .72), a, 4, 1, (h - n) / 2 + 1); R(dk(c, .72), a, 5 + (h + n) / 2 - 1, 1, (h - n) / 2 + 1); R(dk(c, .34), a, 5, 1, (h - n) / 2 - 1); R(dk(c, .34), a, 5 + (h + n) / 2, 1, (h - n) / 2 - 1); }
     R(dk(c, .72), -w - 1, -1, 2 * w + 2, h + 2); for (const v of [-1, 1]) for (let i = 0; i < 5; i++) R(dk(c, .6), v < 0 ? -w + i : w - 1 - i, h + 1, 1, 4 - i); R(c, -w, 0, 2 * w, h); R(lt(c, .5), -w, 0, 2 * w, 2); R(dk(c, .24), -w, h - 2, 2 * w, 2); word(q, s, x, y + h / 2, 1, 2, ink);
   }
+  // The crest of a conference title game: rays in two tones, the cup in front, a name of two short words left and right of it. p: the colors, hh: half its height (28 on the field), big: for the menus.
+  const STAR = ['...#...', '...#...', '#######', '.#####.', '..###..', '.##.##.', '#.....#'], star = (q, x, y, c, e, z = 1) => { for (const [k, o] of [[e, 1], [c, 0]]) STAR.forEach((r, j) => [...r].forEach((s, i) => { if (s === '#') q(k, x + (i - 3) * z - o, y + (j - 3) * z - o, z + 2 * o, z + 2 * o); })); };
+  const tones = p => lum(p[0]) < 40 ? [lt(p[0], .06), lt(p[0], .22)] : [dk(p[0], .12), lt(p[0], .12)], rays = (q, x, y, hw, hh, p, cy = y, n = 14) => { const T = tones(p); oval(hw, hh, (j, w) => { let s = -w, was = -1; for (let i = -w; i <= w; i++) { const a = Math.atan2((y + j + .5 - cy) * hw / hh, i + .5) / Math.PI / 2 + 1, k = i === w ? -2 : Math.floor(a * n * 2 + .5) & 1; if (k !== was) { if (was >= 0) q(T[was], x + s, y + j, i - s, 1); s = i; was = k; } } }); };
+  const halves = (n, w) => { const l = caps(n.replace(/ championship$/i, '')).split(' '); return l.length === 2 && l.every(t => wide(t, 1) <= w) ? l : 0; };
+  function crest(D, q, x, p, cx, cy, hh) {
+    const [a, b] = p, two = halves(x.n, 36), m = trophy(x, Math.round(hh * 1.8)), top = cy + hh - 13, y = cy - Math.round(hh * .17), gold = far(b, '#f3c63f') < 90 || lum(b) > 215 ? '#f0c040' : b;
+    if (two) for (const [i, w] of two.entries()) { const k = [2, 1.5, 1].find(z => wide(w, z) <= 36) || 1, v = hh > 40 ? 4 : 3; word(q, w, cx + (i ? 1 : -1) * (hh > 40 ? 46 : 43), y, k, v, [lt(b, .55), lt(b, .4), lt(b, .2), b, b, dk(b, .1), dk(b, .2)], dk(a, .62), 2); if (hh > 40) for (const v of [-1, 1]) star(q, cx + (i ? 1 : -1) * 46, y + v * 23, b, dk(a, .55)); }
+    else { laurel(q, cx, y + 2, mix(gold, a, .12), 38, Math.round(hh * .55)); for (const s of [-1, 1]) { star(q, cx + s * 58, y + 1, b, dk(a, .55)); } }
+    D.drawImage(m, cx - (m.width >> 1), top + 4 - m.height); ribbon(q, two ? 'CHAMPIONSHIP' : label(x.n, 118), cx, top, b, lum(b) > 120 ? dk(a, .35) : '#ffffff');
+  }
+  // Its picture for the menus, 168 dots wide. tall: rounder, with a larger cup. raw: the canvas and not its address.
+  const PIC = new Map(), fit = (D, m, cx, cy, w, h) => { const z = Math.min(w / m.width, h / m.height), W = Math.round(m.width * z), H = Math.round(m.height * z); D.imageSmoothingQuality = 'high'; D.drawImage(m, Math.round(cx - W / 2), Math.round(cy - H / 2), W, H); };
+  const setPic = (n, m) => { m ? PIC.set(n, m) : PIC.delete(n); shots.clear(); };
+  const shots = new Map(), badge = (x, c, tall, raw) => { const key = [x.n, c, +!!tall, +!!raw].join(); if (shots.has(key)) return shots.get(key); const hh = tall ? 52 : 26, k = document.createElement('canvas'); k.width = 168; k.height = hh * 2 + (tall ? 14 : 12); const D = k.getContext('2d'), own = PIC.get(x.n); if (own) { fit(D, own, 84, k.height / 2, 164, k.height - 2); const u = raw ? k : k.toDataURL(); shots.set(key, u); return u; } const q = (f, l, t, w, h) => { D.fillStyle = f; D.fillRect(l, t, w, h); }, p = paint(x, c); plate(q, 84, hh + 2, 72, hh, p, 3); rays(q, 84, hh + 2, 68, hh - 4, p); crest(D, q, x, p, 84, hh + 2, hh); const u = raw ? k : k.toDataURL(); if (shots.size > 60) shots.clear(); shots.set(key, u); return u; };
   // Midfield. The yard lines and the little marks are painted over the sign, only its drawing and letters cover them.
-  const mid = (F, x, c, cx, cy, hashes) => lay(F, cx - 126, cy - 52, 252, 104, .2, (D, q) => {
-    const p = paint(x, c), [a, b] = p, HW = 122, HH = 47, big = BL[x.n], two = big && /^\S{3,6} Bowl$/.test(x.n) ? caps(x.n).split(' ') : 0; plate(q, cx, cy, HW, HH, p, 4);
-    oval(HW - 8, HH - 8, (j, w) => { for (let i = -w; i < w; i++) if (i * i + j * j * 5 > 2600 && (Math.atan2(j * 2.3 + .5, i + .5) / Math.PI * 12 + 40.25) % 1 < .5) q(lt(a, .06), cx + i, cy + j, 1, 1); });
-    oval(HW - 5, HH - 5, (j, w) => { for (const l of [-100, -50, 0, 50, 100]) if (Math.abs(l) < w) q('#e6f4dc58', cx + l, cy + j, 1, 1); if (hashes.some(z => cy + j >= z && cy + j < z + 3)) for (let l = -110; l <= 110; l += 10) if (l % 50 && Math.abs(l) < w) q('#e6f4dc80', cx + l, cy + j, 1, 1); });
+  const mid = (F, x, c, cx, cy, hashes) => PIC.has(x.n) ? lay(F, cx - 71, cy - 30, 142, 60, .12, D => fit(D, PIC.get(x.n), cx, cy, 140, 58)) : lay(F, cx - 84, cy - 32, 168, 76, .2, (D, q) => {
+    const p = paint(x, c), [a, b] = p, HW = 70, HH = 28, big = BL[x.n], two = big && /^\S{3,6} Bowl$/.test(x.n) && caps(x.n).split(' ').every(w => wide(w, 1) <= 35) ? caps(x.n).split(' ') : 0; plate(q, cx, cy, HW, HH, p, 3); if (x.k === 'cc') rays(q, cx, cy, HW - 4, HH - 4, p);
+    oval(HW - 4, HH - 4, (j, w) => { for (const l of [-50, 0, 50]) if (Math.abs(l) < w) q('#e6f4dc58', cx + l, cy + j, 1, 1); if (hashes.some(z => cy + j >= z && cy + j < z + 3)) for (let l = -60; l <= 60; l += 10) if (l % 50 && Math.abs(l) < w) q('#e6f4dc80', cx + l, cy + j, 1, 1); });
     if (big) { // a bowl: its drawing on a disc
-      const y = two ? cy : cy - 8, r = two ? 40 : 34, disc = (z, f) => oval(z, z, (j, w) => q(f(j), cx - w, y + j, w * 2, 1), 2); disc(r + 2, () => dk(a, .5)); disc(r + 1, j => j < -r * .4 ? lt(p[3], .3) : j > r * .4 ? dk(p[3], .2) : p[3]); disc(r - 2, () => dk(p[2], .28)); disc(r - 3, () => p[2]);
-      if (ART[x.n]) { const m = cup.mk(two ? 88 : 72, ART[x.n]); D.drawImage(m, cx - (m.width >> 1), y - (m.height >> 1)); } else icon(q, big[0], cx, y, lum(p[2]) > 120 ? dk(p[2], .62) : '#0a0a10');
-    } else { const m = trophy(x, 90); laurel(q, cx, cy - 9, x.k === 'min' ? '#aebccd' : x.k === 'nat' ? '#d9a52e' : mix(b, a, .25), 66, 27); D.drawImage(m, cx - (m.width >> 1), cy - 49); }
-    if (two) { const k = [2, 1.5, 1].find(k => wide(two[0], k) <= 66), s = (HW + 41) / 2 - 3; word(q, two[0], cx - s, cy, k, 4, shiny(b), dk(a, .55), 2); word(q, two[1], cx + s, cy, k, 4, shiny(b), dk(a, .55), 2); }
-    else { if (big) for (const s of [-1, 1]) for (const [i, j, k] of [[48, -2, 1], [68, -8, 2], [88, -2, 1]]) word(q, '*', cx + s * i, cy + j, k, k, k > 1 ? shiny(b) : b, dk(a, .5)); ribbon(q, label(x.n, 184), cx, cy + 23, b, lum(b) > 120 ? dk(a, .35) : '#ffffff'); }
+      const y = two ? cy : cy - 5, r = two ? 25 : 21, disc = (z, f) => oval(z, z, (j, w) => q(f(j), cx - w, y + j, w * 2, 1), 2); disc(r + 2, () => dk(a, .5)); disc(r + 1, j => j < -r * .4 ? lt(p[3], .3) : j > r * .4 ? dk(p[3], .2) : p[3]); disc(r - 1, () => dk(p[2], .28)); disc(r - 2, () => p[2]);
+      if (ART[x.n]) { const m = cup.mk(two ? 54 : 44, ART[x.n]); D.drawImage(m, cx - (m.width >> 1), y - (m.height >> 1)); } else icon(q, big[0], cx, y, lum(p[2]) > 120 ? dk(p[2], .62) : '#0a0a10');
+    } else if (x.k === 'cc') return crest(D, q, x, p, cx, cy, HH); else { const m = trophy(x, 50); laurel(q, cx, cy - 4, x.k === 'min' ? '#aebccd' : x.k === 'nat' ? '#d9a52e' : mix(b, a, .25), 40, 16); D.drawImage(m, cx - (m.width >> 1), cy - 29); }
+    if (two) for (const [i, w] of two.entries()) word(q, w, cx + (i ? 1 : -1) * 46, cy, 1, 2, b, dk(a, .55), 1); else ribbon(q, label(x.n, 112), cx, cy + 15, b, lum(b) > 120 ? dk(a, .35) : '#ffffff');
   });
   // One small sign: the same colors, the same drawing.
-  const mark = (F, x, c, cx, cy) => lay(F, cx - 27, cy - 18, 54, 36, .14, (D, q) => {
-    const p = paint(x, c); plate(q, cx, cy, 25, 12, p, 2); if (ART[x.n]) { const m = cup.mk(30, ART[x.n]); D.drawImage(m, cx - (m.width >> 1), cy - 15); } else if (BL[x.n]) bowlDraw(D, x.n, cx - 10, cy - 10); else { const m = trophy(x, 30); D.drawImage(m, cx - (m.width >> 1), cy - 16); }
-    for (const s of [-1, 1]) [[0, -2, 1, 5], [-2, 0, 5, 1], [-1, -1, 3, 3]].forEach(r => q(p[1], cx + s * 17 + r[0], cy + r[1], r[2], r[3]));
+  const mark = (F, x, c, cx, cy) => PIC.has(x.n) ? lay(F, cx - 27, cy - 14, 54, 28, .1, D => fit(D, PIC.get(x.n), cx, cy, 52, 26)) : lay(F, cx - 27, cy - 18, 54, 36, .14, (D, q) => {
+    const p = paint(x, c); plate(q, cx, cy, 25, 12, p, 2); if (ART[x.n]) { const m = cup.mk(30, ART[x.n]); D.drawImage(m, cx - (m.width >> 1), cy - 15); } else if (BL[x.n]) bowlDraw(D, x.n, cx - 10, cy - 10); else { const m = trophy(x, 30); if (x.k === 'cc') rays(q, cx, cy, 22, 9, p, cy, 9); D.drawImage(m, cx - (m.width >> 1), cy - 16); }
+    if (x.k === 'cc') for (const s of [-1, 1]) star(q, cx + s * 18, cy, p[1], dk(p[0], .5)); else for (const s of [-1, 1]) [[0, -2, 1, 5], [-2, 0, 5, 1], [-1, -1, 3, 3]].forEach(r => q(p[1], cx + s * 17 + r[0], cy + r[1], r[2], r[3]));
   });
   // An end zone. u runs along the letters, v from the back line to the goal line.
   function end(D, k, x, c, X, top, h, left) {
     const [a, b] = paint(x, c); D.save(); D.transform(0, left ? -1 : 1, left ? 1 : -1, 0, left ? X : X + 100, top + (h >> 1)); const q = (f, u, v, w, z) => { D.fillStyle = f; D.fillRect(u, v, w, z); }, H = h >> 1, base = dk(k.a, .12), own = far(k.b, k.a) > 130 && Math.abs(lum(k.b) - lum(k.a)) > 75, bold = own ? k.b : lum(k.a) > 140 ? '#14161c' : '#ffffff', ink = mix(bold, base, lum(bold) > 200 ? .34 : .22), edge = lum(bold) > 110 ? mix(!own && far(k.b, k.a) > 60 && lum(k.b) < 110 ? k.b : dk(k.a, .62), base, .25) : lt(k.a, .3); // paler than a shirt, so a man who scores stands out
+    if (x.k === 'cc') for (let v = 0; v < 100; v++) { let s = -H, was = -1; for (let u = -H; u <= H; u++) { const n = u === H ? -2 : Math.floor((Math.atan2(v - 23.5, u + .5) / Math.PI / 2 + 1) * 36 + .5) & 1; if (n !== was) { if (was === 1) q(lum(k.a) > 120 ? '#0000001c' : '#ffffff1a', s, v, u - s, 1); s = u; was = n; } } }
     for (const [i, t, z] of [[6, 2, .85], [10, 1, .55]]) { D.globalAlpha = z; q(ink, -H + i, i, 2 * (H - i), t); q(ink, -H + i, 100 - i - t, 2 * (H - i), t); q(ink, -H + i, i + t, t, 100 - 2 * i - 2 * t); q(ink, H - i - t, i + t, t, 100 - 2 * i - 2 * t); } D.globalAlpha = 1;
-    const s = label(x.n, 142), w = Math.ceil(wide(s, 1) / 2) + 8; q(dk(a, .5), -w - 1, 13, 2 * w + 2, 20); q(dk(b, .16), -w, 14, 2 * w, 18); q(a, -w + 1, 15, 2 * w - 2, 16); word(q, s, 0, 23, 1, 2, dk(b, .16));
+    if (x.k === 'cc') { const s = label(x.n, 2 * H - 36); ribbon(q, s, 0, 11, dk(b, .1), lum(b) > 120 ? dk(a, .35) : '#ffffff'); if (wide(s, 1) < 90) for (const v of [-1, 1]) star(q, v * (H - 17), 22, bold, dk(k.a, .5)); } else { const s = label(x.n, 142), w = Math.ceil(wide(s, 1) / 2) + 8; q(dk(a, .5), -w - 1, 13, 2 * w + 2, 20); q(dk(b, .16), -w, 14, 2 * w, 18); q(a, -w + 1, 15, 2 * w - 2, 16); word(q, s, 0, 23, 1, 2, dk(b, .16)); }
     const N = caps(k.n), M = caps(k.m), P = 146, best = l => [4, 3, 2.5, 2, 1.5, 1].find(z => l.every(t => wide(t, z) <= P)) || 1, ws = N.split(' '); let ls = [N], z = best(ls); if (z < 2) for (let i = 1; i < ws.length; i++) { const l = [ws.slice(0, i).join(' '), ws.slice(i).join(' ')], e = best(l); if (e > z) { z = e; ls = l; } }
     const o = z > 1 ? 2 : 1; if (ls.length > 1) ls.forEach((l, i) => word(q, l, 0, 49 + i * 26, z, 3, ink, edge, o)); else { word(q, N, 0, 55, z, z > 2 ? 5 : 4, ink, edge, o); word(q, M, 0, 81, Math.min(1.5, best([M])), 2, ink, edge, 1); } D.restore();
   }
-  return { mid, mark, end, paint, word, label, wide, ART };
+  return { badge, setPic, PIC, mid, mark, end, paint, word, label, wide, ART };
 })();
 // Stored pictures of people and signs. forget: paint them again when they are needed. lost: one of them, a different one each time, is empty.
 let turnN = 0;
 const forget = () => { for (const m of [cache, leads, cup.signs]) m.clear(); gang = null; }, lost = seen => { const l = [...cache.values()]; if (!l.length) return false; const c = l[turnN++ % l.length]; return !seen(c, 0, 0, c.width, c.height); };
-window.Art = { forget, lost, turf, man, cup, kitOf, strip, mob, squad, lead, fringe, chain, face, F, bowl, bowlDraw, IC, BL };
+window.Art = { badge: turf.badge, setPic: turf.setPic, hasPic: n => turf.PIC.has(n), forget, lost, turf, man, cup, isSet, duo, kitOf, strip, mob, yard, stadPic, squad, lead, fringe, chain, face, F, bowl, bowlDraw, IC, BL };
 /* ---- the trophy room: old rivalry trophies, retired jerseys and the hall itself ---- */
 const RELIC = {
   bell: '.....ddd.....|.....d.d.....|....YYYYY....|...YWYYYYy...|...YWYYYYy...|...YWYYYYy...|..YYWYYYYyy..|..YWYYYYYyy..|..YWYYYYYyy..|.YYWYYYYYyyy.|.YYYYYYYYyyy.|yyyyyyyyyyyyy|.....kkk.....',
@@ -544,7 +634,7 @@ function scene(o) {
   // the stadium: the bowl, its arches, the light towers
   const wall = o.wx ? '#5b6272' : o.eve ? '#5a4560' : '#a08a7c', wd = mix(wall, '#101020', .35), wl = mix(wall, '#ffffff', .18), HA = deep(o.H.a), top = x => Y + 30 + Math.round(((x - mid) / (o.w * .36)) ** 2 * 9); for (let x = 0; x < w; x++) { const t = Math.min(top(x), Y + 60); if (t < Y + 60) { R(wd, x, t, 1, GR - t); R(wl, x, t, 1, 1); R(HA, x, t + 1, 1, 3); R(wall, x, t + 18, 1, GR - t); } }
   for (let x = Math.round(mid) % 9; x < w; x += 9) { const t = top(x); if (t < Y + 52) { R(wd, x, t + 22, 5, 12); R(mix(wd, '#000000', .35), x + 1, t + 23, 3, 11); R(wl, x + 7, t + 18, 1, 40); } } for (const s of [-1, 1]) for (const d of [.13, .3]) { const x = Math.round(mid + s * d * o.w), t = top(x); R(wd, x, t - 17, 2, 18); R('#2a2f3c', x - 5, t - 24, 12, 8); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) R(o.eve || o.wx ? '#fff7cf' : '#dfe6ee', x - 4 + i * 3, t - 23 + j * 4, 2, 2); if (o.eve || o.wx) { R('#fff7cf22', x - 9, t - 27, 20, 14); R('#fff7cf22', x - 7, t - 25, 16, 10); } }
-  const nw = wide(o.name), nx = Math.round(mid - nw / 2), ny = Y + 34; R(INK, nx - 6, ny - 4, nw + 12, 13); R(o.neutral ? '#1b2a4d' : lum(o.H.a) > 170 ? mix(o.H.a, '#000000', .55) : o.H.a, nx - 5, ny - 3, nw + 10, 11); R('#ffffff40', nx - 5, ny - 3, nw + 10, 1); mini(R, o.name, nx, ny, '#ffffff');
+  if (!o.crest) { const nw = wide(o.name), nx = Math.round(mid - nw / 2), ny = Y + 34; R(INK, nx - 6, ny - 4, nw + 12, 13); R(o.neutral ? '#1b2a4d' : lum(o.H.a) > 170 ? mix(o.H.a, '#000000', .55) : o.H.a, nx - 5, ny - 3, nw + 10, 11); R('#ffffff40', nx - 5, ny - 3, nw + 10, 1); mini(R, o.name, nx, ny, '#ffffff'); }
   // the people: two frames a row, arms down and arms up. Home colors, with a corner of guests
   const SKN = ['#f0b98a', '#d99f72', '#c98a5a', '#8a5432', '#5f3a24'], HRS = ['#2b1a10', '#4a2413', '#15100d', '#a8752f', '#d6b35a'], shirt = (t, r) => r < .62 ? t.a : r < .84 ? lum(t.b) < 40 ? mix(t.b, '#ffffff', .12) : t.b : '#e9e9ea', rows = [[GR - 34, .42], [GR - 25, .28], [GR - 15, .13], [GR - 4, 0]].map(([y, dim], ri) => { const F = [box(w, 24), box(w, 24)], P = F.map(q => pen(q.getContext('2d')));
     for (let x = -4 + ri % 2 * 5; x < w; x += 10) { const jx = Math.round(x + rn() * 3), u = (x - mid) / (o.w / 4), away = o.neutral ? rn() < (u > 0 ? .9 : .1) : u > .72 && u < 1.05 ? rn() < .75 : rn() < .05, t = away ? o.A : o.H, sh = lum(shirt(t, 0)) < 1 ? '#222222' : shirt(t, rn()), sk = SKN[Math.floor(rn() * 5)], hr = HRS[Math.floor(rn() * 5)], cap = rn(), tall = Math.floor(rn() * 3), D = k => mix(k, '#0a1024', dim), both = rn() < .6;
@@ -556,14 +646,15 @@ function scene(o) {
   // the desk with a trim in the colors of the home side, and the stage under it
   const dk = box(w, 200), D = pen(dk.getContext('2d')), dw = Math.min(o.w / 2 - 6, 296), dx = Math.round(mid - dw / 2), acc = o.neutral ? '#b59d5e' : lum(o.H.a) < 45 ? mix(o.H.a, '#ffffff', .2) : o.H.a; D('#23262f', 0, 0, w, 200); for (let x = 0; x < w; x += 6) { D('#3a3f4c', x, 0, 1, 30); D('#14161c', x + 1, 0, 1, 30); } D('#59606f', 0, 0, w, 2); D('#14161c', 0, 2, w, 1); D('#1a1d26', 0, 38, w, 162); D('#2c303c', 0, 38, w, 1); for (let y = 46; y < 200; y += 9) D('#15171e', 0, y, w, 1);
   D(INK, dx - 3, 0, dw + 6, 41); D('#10234f', dx, 5, dw, 34); D('#183272', dx, 5, dw, 1); D('#0b1938', dx, 34, dw, 5); for (let i = 0; i < 3; i++) D('#1a3a80', dx + dw / 2 - 70 + i * 75 - 40, 14, 71, 19); D('#d9dee8', dx - 5, -1, dw + 10, 5); D('#ffffff', dx - 5, 0, dw + 10, 1); D('#8f99ad', dx - 5, 3, dw + 10, 2); D(acc, dx, 36, dw, 2);
-  const at = [-150, 0, 150].map(d => m + o.w / 2 + d), slots = []; for (const d of [75, 225, 362, 492]) for (const k of [-1, 1]) slots.push([m + o.w / 2 + d * k, d === 75 ? 89 : k < 0 === (d === 225) ? 80 : 90, 0]); slots.push([m + 47, 152, 1], [m + o.w - 47, 156, 1]);
-  return { W, Hh, c, rows, sign, lowS: sign.filter((q, i) => q.w < 100 && i % 2), upS: sign.filter((q, i) => q.w >= 100 || !(i % 2)), slots, dk, at, GR: GR * 2, m, w: o.w, wx: o.wx, H: o.H, A: o.A, acc, cols: t => [t.a, t.b, '#ffffff', '#ffd23f'] };
+  const at = [-150, 0, 150].map(d => m + o.w / 2 + d), slots = []; for (const d of o.crest ? [225, 362, 492] : [75, 225, 362, 492]) for (const k of [-1, 1]) slots.push([m + o.w / 2 + d * k, d === 75 ? 89 : k < 0 === (d === 225) ? 80 : 90, 0]); slots.push([m + 47, 152, 1], [m + o.w - 47, 156, 1]);
+  return { crest: o.crest, W, Hh, c, rows, sign, lowS: sign.filter((q, i) => q.w < 100 && i % 2), upS: sign.filter((q, i) => q.w >= 100 || !(i % 2)), slots, dk, at, GR: GR * 2, m, w: o.w, wx: o.wx, H: o.H, A: o.A, acc, cols: t => [t.a, t.b, '#ffffff', '#ffd23f'] };
 }
 // One picture. s: T the clock, host: per host { m mouth, a arms, y how far down, b blink }, joy 0 to 1, calm (no shaking), hat { c, y above where it sits, on }, dim 0 to 1, flash 0 to 1, shake, since: how long ago the head went on, by whom
 function show(g, V, s) {
   const { W, Hh: H, m, w } = V, T = s.T / 1000, U = v => Math.round(v), cx = m + w / 2; g.imageSmoothingEnabled = false; const sx = s.shake ? U(Math.sin(T * 70) * s.shake) : 0, sy = s.shake ? U(Math.cos(T * 57) * s.shake) : 0; g.setTransform(1, 0, 0, 1, sx, sy); g.drawImage(V.c, 0, 0, W, H);
   const n = V.sign.length, put = (i, low) => { if (!n) return; const [x, y] = V.slots[i], per = 9, u = (T + i * 3.7) / per, k = Math.floor(u), f = (u - k) * per, L = low ? V.lowS : V.upS, S = L.length ? L[(i + k * (low ? 2 : V.slots.length - 2)) % L.length] : null; if (!S) return; const down = s.calm ? 0 : f < .35 ? 1 - f / .35 : f > per - .35 ? 1 - (per - f) / .35 : 0, bob = s.calm ? 0 : Math.round(Math.sin(T * 2.6 + i * 1.9) * 1.4 - s.joy * 3 * Math.abs(Math.sin(T * 8 + i))) * 2; g.drawImage(S.c, U(x - S.w / 2), m + U(y + down * 110 + bob - (S.b > 40 ? 6 : 0)), S.w, S.h); };
   V.rows.forEach((r, i) => { if (i === 2) for (let j = 0; j < V.slots.length - 2; j++) put(j); if (i === 3) for (let j = V.slots.length - 2; j < V.slots.length; j++) put(j, 1); const up = s.calm ? s.joy > .5 : s.joy > .12 && Math.sin(T * 9 + i * 2.1) > -.5 * s.joy, hop = s.calm ? 0 : Math.abs(Math.sin(T * (s.joy > .12 ? 9 : 2.4) + i * 1.7)) * (s.joy > .12 ? 2 + s.joy * 3 : .9); g.drawImage(r.F[up ? 1 : 0], 0, (r.y - Math.round(hop)) * 2 - 14, W, 48); });
+  if (V.crest) g.drawImage(V.crest, U(cx - V.crest.width / 2), m + 61);
   const man = i => { const q = s.host[i], x = V.at[i], y = m + 226 + U(q.y || 0); g.drawImage(host(i, q.m, q.b, q.a), x - 63, y - 120, 126, 120); return y; }, desk = () => { g.drawImage(V.dk, 0, m + 224, W, 400); for (const x of V.at) { g.fillStyle = INK; g.fillRect(x + 32, m + 204, 4, 22); g.fillRect(x + 28, m + 196, 12, 12); g.fillStyle = '#7d8798'; g.fillRect(x + 30, m + 198, 8, 6); g.fillStyle = INK; g.fillRect(x - 58, m + 208, 18, 18); g.fillRect(x - 64, m + 212, 8, 10); g.fillStyle = V.acc; g.fillRect(x - 56, m + 210, 14, 14); g.fillStyle = '#ffffff50'; g.fillRect(x - 54, m + 212, 2, 10); g.fillStyle = '#e9ecf2'; g.fillRect(x - 32, m + 222, 54, 2); } };
   g.save(); g.beginPath(); g.rect(-20, -20, W + 40, m + 246); g.clip(); for (let i = 0; i < 3; i++) if (!s.dim || i < 2) man(i); g.restore(); desk();
   if (s.dim) { const x = V.at[2]; g.fillStyle = `rgba(4,8,26,${(s.dim * .62).toFixed(2)})`; g.fillRect(-20, -20, W + 40, H + 40); g.fillStyle = `rgba(255,246,200,${(s.dim * .16).toFixed(2)})`; for (const [a, b] of [[-260, 100], [230, 90], [-20, 120]]) { g.beginPath(); g.moveTo(x + a - 8, -10); g.lineTo(x + a + 8, -10); g.lineTo(x + b, m + 226); g.lineTo(x - b, m + 226); g.fill(); } g.save(); g.beginPath(); g.rect(-20, -20, W + 40, m + 244); g.clip(); if (s.hat && !s.hat.on && s.hat.y > 0) s.hat.behind = 1; man(2); g.restore(); }
@@ -708,6 +799,33 @@ function photo(id, y, t, plain) {
 }
 Object.assign(window.Art, { host, bighead: head, kindOf, mini, miniW: wide, tvScene: scene, tvShow: show, night, nightShow, nightStill: still, nightPic: photo });
 
+/* ---- the playoff ranking show: a dark stage, lights that move and a gold emblem. Everything in steps of two pixels ---- */
+window.Art.ranks = SW => {
+  const w = Math.ceil((SW + 320) / 2), h = 340, bx = (a, b) => { const c = document.createElement('canvas'); c.width = a; c.height = b; return c; }, c = bx(w, h), g = c.getContext('2d'), R = (k, x, y, a, b, q = g) => { q.fillStyle = k; q.fillRect(Math.round(x), Math.round(y), a, b); }, mid = 80 + SW / 4, fl = 218;
+  // the wall: tall panels, brighter in the middle, with rows of small lamps, and the floor
+  for (let x = 0; x < w; x++) { const d = Math.min(1, Math.abs(x - mid) / 210), p = Math.floor((x - mid) / 26 + 100), e = ((x - mid) / 26 + 100) % 1 < .04; R(e ? '#04060f' : `rgb(${Math.round(24 - 17 * d + p % 2 * 3)},${Math.round(34 - 24 * d + p % 2 * 4)},${Math.round(92 - 62 * d + p % 2 * 7)})`, x, 0, 1, fl); }
+  for (let y = 84; y < fl - 8; y += 9) for (let x = 4; x < w; x += 9) { const d = Math.abs(x - mid) / 210; if (d < 1.25) R(`rgba(150,175,255,${(.2 * Math.max(.15, 1 - d)).toFixed(2)})`, x, y, 1, 1); }
+  for (let y = fl; y < h; y++) R(y < fl + 2 ? '#d9a93a' : `rgb(${Math.max(5, 20 - (y - fl) / 5 | 0)},${Math.max(6, 24 - (y - fl) / 4 | 0)},${Math.max(14, 58 - (y - fl) / 2 | 0)})`, 0, y, w, 1); for (let i = -7; i < 8; i++) for (let y = fl + 2; y < h; y++) R('#ffffff0a', mid + i * 26 * (1 + (y - fl) / 50), y, 1, 1);
+  // the beam the lamps hang on
+  R('#0a0d18', 0, 78, w, 5); R('#2a3350', 0, 78, w, 1); const LX = [-150, -95, -38, 38, 95, 150].map(x => mid + x * SW / 700); 
+  // the emblem: a gold shield with a ball, three stars and laurel on both sides
+  const em = bx(104, 78), q = em.getContext('2d'), E = (k, x, y, a = 1, b = 1) => R(k, x, y, a, b, q), hw = y => y < 0 ? 0 : y < 40 ? 28 - (y < 3 ? 3 - y : 0) : 28 * Math.sqrt(Math.max(0, 1 - ((y - 40) / 32) ** 2));
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const a = .35 + i * .2, x = 52 + s * Math.sin(a) * 44, y = 40 + Math.cos(a) * 34; for (let j = -4; j < 5; j++) { const n = 5 - Math.abs(j) * .9; E(j < 0 ? '#c9962f' : '#f7dd8c', x + s * j * .6 - n / 2, y - j - 2, Math.max(1, Math.round(n)), 1); } }
+  for (let y = 0; y < 72; y++) { const o = hw(y), n = hw(y + 4) - 4; for (let x = -Math.ceil(o); x <= o; x++) { const m = Math.abs(x) < n && y > 3; E(m ? (y < 20 ? '#22306e' : y < 44 ? '#1a2558' : '#131b42') : x + y < 14 ? '#fff0b8' : x + y < 44 ? '#e8bf55' : '#a87a26', 52 + x, 2 + y); } }
+  for (const [x, y] of [[37, 9], [52, 7], [67, 9]]) ['....#....', '...###...', '#########', '.#######.', '..#####..', '..#####..', '.###.###.', '.#.....#.'].forEach((l, j) => [...l].forEach((z, i) => { if (z === '#') E(j < 4 ? '#ffe9a8' : '#e0b04a', x - 4 + i, y + j); }));
+  for (let y = -14; y < 15; y++) for (let x = -21; x < 22; x++) { const u = (x * .92 - y * .39) / 19, v = (x * .39 + y * .92) / 11, r = Math.abs(v) + u * u; if (r < 1) E(Math.abs(Math.abs(u) - .62) < .05 ? '#ffffff' : Math.abs(v) < .09 && Math.abs(u) < .34 || Math.abs(v) < .3 && Math.abs(u) < .36 && Math.round(u * 19) % 4 === 0 ? '#ffffff' : v < -.25 ? '#e79a4a' : v < .35 ? '#b5682a' : '#7d411a', 52 + x, 37 + y); }
+  const bits = Array.from({ length: 70 }, (_, i) => [i * 137 % 401 / 401, .3 + i * 71 % 97 / 97, i * 53 % 89 / 89, i % 4]);
+  return {
+    show(o, t, { open, calm, gold }) {
+      o.drawImage(c, 0, 0); const T = calm ? 0 : t / 1000;
+      if (t < open) for (const x of LX) { R('#2a3350', x - 4, 82, 8, 5, o); R('#ffe9a8', x - 3, 87, 6, 2, o); } o.save(); o.globalCompositeOperation = 'lighter';
+      LX.forEach((x, i) => { const a = (i - 2.5) * -.1 + (calm ? 0 : Math.sin(T * (.8 + i % 3 * .23) + i * 1.9) * .42), l = 250, d = .085; o.fillStyle = gold ? '#ffcf3a30' : i % 2 ? '#7fa0ff20' : '#ffdc8a1e'; for (const k of [1, .5]) { o.beginPath(); o.moveTo(x - 2, 88); o.lineTo(x + 2, 88); o.lineTo(x + Math.sin(a + d * k) * l, 88 + Math.cos(a + d * k) * l); o.lineTo(x + Math.sin(a - d * k) * l, 88 + Math.cos(a - d * k) * l); o.fill(); } }); o.restore();
+      if (t < open) { const k = calm ? 1 : Math.min(1, t / 420), y = Math.round(94 - (1 - k) * (1 - k) * 110), x = Math.round(mid - 52); o.drawImage(em, x, y); const s = (t - 600) / 5; if (!calm && s > 0 && s < 150) { const z = bx(104, 78), e = z.getContext('2d'); e.drawImage(em, 0, 0); e.globalCompositeOperation = 'source-in'; e.fillStyle = '#ffffff70'; e.beginPath(); e.moveTo(s, 0); e.lineTo(s + 12, 0); e.lineTo(s - 28, 78); e.lineTo(s - 40, 78); e.fill(); o.drawImage(z, x, y); } }
+    },
+    // paper in the colors of the school
+    paper(o, t, k) { const W = o.canvas.width; for (const [x, v, d, i] of bits) { const y = t / 11 * v - d * 60 - 4; if (y > -4 && y < 180) { o.fillStyle = k[i]; o.fillRect(Math.round(x * W + Math.sin(t / 260 + d * 9) * 5), Math.round(y), 2, Math.floor(t / 110 + d * 7) % 3 ? 3 : 1); } } }
+  };
+};
 /* ---- signing day: a table in a school gym. The gym is painted in steps of two pixels, the family in three, the recruit and the hats in four ---- */
 const HSC = [['#8c2433', '#e8c15a'], ['#24489a', '#f0f0ee'], ['#1c6a44', '#f0d15a'], ['#4b3787', '#f0f0ee'], ['#b4561e', '#20263f'], ['#2c6d86', '#f0d15a']], HSN = ['EAGLES', 'WILDCATS', 'BULLDOGS', 'TIGERS', 'PANTHERS', 'PIRATES', 'FALCONS', 'BEARS', 'RAMS', 'HORNETS'];
 const SUITS = [['#1f2440', '#151930', '#10132a'], ['#2d2f36', '#202228', '#17181c'], ['#525b6d', '#424a59', '#363d4a'], ['#6b4a2e', '#553a23', '#45301c']], OLDJ = ['#1f2440', '#151930', '#10132a'];
@@ -884,7 +1002,7 @@ function brush(g) {
 const rnds = n => () => (n = n * 16807 % 2147483647) / 2147483647;
 // Grass seen from close by: bands, tufts and a few worn spots.
 function turf(b, x, y, w, h, s, day = 1) { const r = rnds(s), k = ['#4f9022', '#487f20', '#58a02a', '#3f761b']; b.R(k[0], x, y, w, h); for (let i = 0; i < w * h / 9; i++) { const a = x + Math.floor(r() * w), c = y + Math.floor(r() * h); b.R(k[1 + Math.floor(r() * 3)], a, c, 1, r() < .3 ? 2 : 1); } }
-const ink2 = k => lum(k) > 140 ? '#14161e' : '#ffffff', shirtN = k => { const a = lum(k.j), l = [k.t, k.d, k.h].find(q => q && q[0] === '#' && Math.abs(lum(q) - a) > 90); return l || ink2(k.j); };
+const ink2 = k => lum(k) > 140 ? '#14161e' : '#ffffff', shirtN = k => { const a = lum(k.j), l = [k.n, k.t, k.d, k.h].find(q => q && q[0] === '#' && Math.abs(lum(q) - a) > 90); return l || ink2(k.j); };
 // The quarterback who slid: his feet may be over the line, the ball in his arms counts. N: where its nose is.
 function sitter(b, o, N, y, K, S, f) {
   const { R, limbs, head, ball, num } = b, x = N - 8; for (const [d, e, w] of [[x - 44, y + 18, 84], [x - 36, y + 20, 70]]) R('#16330a80', d, e, w, 2);

@@ -71,16 +71,16 @@ const H = {
     c => [`${c.T} player wins the ${c.A}`, `${c.P}, ${c.yr}, is the choice.`, `It was no longer a secret in this town. Now the rest of the country has signed off on ${c.P}.`],
     c => [`The country picks ${c.L}`, `The ${c.A} comes to ${c.T}.`, `${c.P} beat out ${c.R2} for the award. The season made the case.`]],
   strong: [
-    c => [`A strong class for ${c.T}`, `${up1(pl(c.n, 'player'))} signed. The class ranks ${nth(c.cr)}.`, `Signing day went the way ${c.T} hoped it would.`],
+    c => [`A strong class for ${c.T}`, `${up1(pl(c.n, 'player'))} signed. The class ranks ${nth(c.cr)} ${c.among}.`, `Signing day went the way ${c.T} hoped it would.`],
     c => [`${c.T} signs one of the best classes`, `Ranked ${nth(c.cr)} ${c.among}, it is a class other schools will look up.`, `The letters are in and the names are good ones.`],
     c => [`Help is on the way to ${c.T}`, `The new class ranks ${nth(c.cr)} ${c.among}.`, `${up1(pl(c.n, 'recruit'))} put a name on paper for ${c.T}. All of them can spell it.`, 1],
-    c => [`The ink is dry at ${c.T}`, `${up1(num(c.n))} signed, and the class ranks ${nth(c.cr)}.`, `A year of phone calls ended with signatures, which is how it is supposed to end.`],
+    c => [`The ink is dry at ${c.T}`, `${up1(num(c.n))} signed, and the class ranks ${nth(c.cr)} ${c.among}.`, `A year of phone calls ended with signatures, which is how it is supposed to end.`],
     c => [`${c.T} gets the players it wanted`, `The class ranks ${nth(c.cr)} ${c.among}.`, `A class like this is a year of letters, phone calls and long drives.`],
-    c => [`Signing day belongs to ${c.T}`, `${up1(pl(c.n, 'new player'))} and a class ranked ${nth(c.cr)}.`, `The hats were on the table and enough of them were the right color.`, 1]],
+    c => [`Signing day belongs to ${c.T}`, `${up1(pl(c.n, 'new player'))} and a class ranked ${nth(c.cr)} ${c.among}.`, `The hats were on the table and enough of them were the right color.`, 1]],
   weak: [
-    c => [`A thin class at ${c.T}`, c.n ? `${up1(pl(c.n, 'player'))} signed. The class ranks ${nth(c.cr)}.` : `Nobody signed.`, `Signing day came and most of the good news went to other towns.`],
+    c => [`A thin class at ${c.T}`, c.n ? `${up1(pl(c.n, 'player'))} signed. The class ranks ${nth(c.cr)} ${c.among}.` : `Nobody signed.`, `Signing day came and most of the good news went to other towns.`],
     c => [`Signing day passes quietly at ${c.T}`, `The class ranks ${nth(c.cr)} ${c.among}.`, `The phone was working. It was checked.`, 1],
-    c => [`${c.T} comes up short on signing day`, `${c.n ? up1(num(c.n)) : 'Nobody'} signed, and the coach wanted more.`, `The class ranks ${nth(c.cr)}, and the work for next year starts tomorrow.`],
+    c => [`${c.T} comes up short on signing day`, `${c.n ? up1(num(c.n)) : 'Nobody'} signed, and the coach wanted more.`, `The class ranks ${nth(c.cr)} ${c.among}, and the work for next year starts tomorrow.`],
     c => [`Few sign with ${c.T}`, `Next year's team will need its returning players.`, `${c.n ? up1(pl(c.n, 'recruit')) : 'Nobody'} chose ${c.T}. The others were polite about it.`, 1],
     c => [`A small stack of letters`, `${c.T} signs ${c.n ? num(c.n) : 'nobody'} and ranks ${nth(c.cr)} ${c.among}.`, `The class is not a large one, and nobody at ${c.T} said it was.`],
     c => [`${c.T} looks to next year's class`, `This one ranks ${nth(c.cr)} ${c.among}.`, `There are years when recruiting carries a program. This was the other kind.`]],
@@ -210,7 +210,8 @@ function side(E, S, k, c) {
   if (S.phase !== 'week') return ['The season', ['Record', c.rec], ...cf(1, t.cw, t.cl), ...no(E.rankOf(S, S.me)), ...rv(S.riv)];
   const l = []; for (let i = 0; i < S.week; i++) { const g = E.myGame(S, i); if (g && g.s) { const m = g.h === S.me, [u, v] = m ? g.s : [g.s[1], g.s[0]]; l.push([nm(S.teams[m ? g.a : g.h]), `${u > v ? 'W' : 'L'} ${u}-${v}`]); } } return l.length > 1 ? ['Results', ...l.slice(-5)] : null;
 }
-const nextUp = (E, S) => { if (S.phase === 'post') { const g = S.po && S.po.r < S.po.n && E.postGame(S); return g && !g.s && g.a !== null ? `Next: ${nm(S.teams[g.h === S.me ? g.a : g.h])}, in the ${E.postName(S).toLowerCase().replace(/(^|\s)[a-z]/g, z => z.toUpperCase())}.` : ''; } for (let i = S.week; i < E.wkN(S); i++) { const g = E.myGame(S, i); if (g) return `Next: ${nm(S.teams[g.h === S.me ? g.a : g.h])}, ${g.h === S.me ? 'at home' : 'away'}, week ${i + 1}.`; } return ''; };
+const fieldOut = S => !(S.po && S.po.sh && !S.po.sh.done && !S.po.r);
+const nextUp = (E, S) => { if (S.phase === 'post' && !fieldOut(S)) return ''; if (S.phase === 'post') { const g = S.po && S.po.r < S.po.n && E.postGame(S); return g && !g.s && g.a !== null ? `Next: ${nm(S.teams[g.h === S.me ? g.a : g.h])}, in the ${E.postName(S).toLowerCase().replace(/(^|\s)[a-z]/g, z => z.toUpperCase())}.` : ''; } for (let i = S.week; i < E.wkN(S); i++) { const g = E.myGame(S, i); if (g) return `Next: ${nm(S.teams[g.h === S.me ? g.a : g.h])}, ${g.h === S.me ? 'at home' : 'away'}, week ${i + 1}.`; } return ''; };
 const when = (S, k) => k === 'strong' || k === 'weak' ? 'Signing day' : k === 'job' ? 'Off-season' : S.phase === 'review' ? "Season's end" : S.phase === 'post' ? 'Postseason' : k === 'open' ? 'Opening week' : S.phase === 'pre' ? 'Preseason' : S.phase === 'week' ? 'Week ' + S.week : 'Off-season';
 const sky = (S, x) => x && x.wx && x.wx.k !== 'clear' ? { rain: 'Rain', snow: 'Snow', wind: 'High wind' }[x.wx.k] || 'Fair' : S.phase === 'week' || S.phase === 'pre' ? S.week < 5 ? 'Warm' : S.week < 10 ? 'Fair and cool' : 'Cold' : 'Cold';
 
@@ -230,7 +231,7 @@ function write(E, S, k, x = {}) {
     mood = 1; pic = { k: 'cup', t: S.me, cup: 'title' }; cap = `The ${c.M} with the championship trophy.`; star(); const n = S.tot.titles; b.push(n > 1 ? `It is title number ${n} for ${c.Ch}.` : `It is the first title for ${c.Ch}.`); quote(SAYT); b.push(`The final record is ${c.rec}.`);
     box = ['The road', ...(S.po.rounds || []).flatMap(r => r.filter(g => !g.bye && g.s && (g.h === S.me || g.a === S.me))).slice(-5).map(g => { const h = g.h === S.me; return [nm(T[h ? g.a : g.h]), h ? `${g.s[0]}-${g.s[1]}` : `${g.s[1]}-${g.s[0]}`]; })];
   }
-  if (k === 'conf') { mood = 1; c.gm = x.opp !== undefined; c.cr = `${t.cw}-${t.cl}`; pic = { k: 'cup', t: S.me, cup: 'conf' }; cap = `The ${c.M} with the conference trophy.`; if (c.gm) star(); const sd = S.po && S.po.in ? S.po.seeds.indexOf(S.me) + 1 : 0; b.push(sd ? `${c.T} is the ${nth(sd)} seed in the playoff.` : `The playoff field was set without ${c.T}.`); if (c.gm) quote(SAYT); b.push(nextUp(E, S)); const n = S.tot.conf; b.push(n > 1 ? `It is conference title number ${n} for ${c.Ch}.` : `It is the first conference title for ${c.Ch}.`); box = table(E, S); for (let i = box.length - 1; i > 1; i--) if (box[i][0] === c.T && box[i - 1][1] === box[i][1]) [box[i], box[i - 1]] = [box[i - 1], box[i]]; }
+  if (k === 'conf') { mood = 1; c.gm = x.opp !== undefined; c.cr = `${t.cw}-${t.cl}`; pic = { k: 'cup', t: S.me, cup: 'conf' }; cap = `The ${c.M} with the conference trophy.`; if (c.gm) star(); const sd = S.po && S.po.in ? S.po.seeds.indexOf(S.me) + 1 : 0; b.push(!fieldOut(S) ? 'The playoff ranking comes out next.' : sd ? `${c.T} is the ${nth(sd)} seed in the playoff.` : `The playoff field was set without ${c.T}.`); if (c.gm) quote(SAYT); b.push(nextUp(E, S)); const n = S.tot.conf; b.push(n > 1 ? `It is conference title number ${n} for ${c.Ch}.` : `It is the first conference title for ${c.Ch}.`); box = table(E, S); for (let i = box.length - 1; i > 1; i--) if (box[i][0] === c.T && box[i - 1][1] === box[i][1]) [box[i], box[i - 1]] = [box[i - 1], box[i]]; }
   if (k === 'coty') {
     mood = 1; const z = E.cyNow(S), q = z && z.l[0], was = S.hist.filter(h => h.cy); if (!q || !q.mine) return null; c.L = c.Co === 'its coach' ? c.T : last(c.Co); c.ex = q.e;
     b.push(`On paper ${c.T} was good for about ${pl(q.e, 'win')}. It has ${num(q.w)}.`, `${c.T} is ${c.rec}${t.cc ? ' and the conference champion' : ''}.`, `Also up for the award: ${z.l.slice(1).map(x => `${x.n} of ${nm(T[x.t])}`).join(', ').replace(/, (?=[^,]*$)/, ' and ')}.`, was.length ? `${c.Cn} also won it in year ${was[0].y}.` : `It is the first time for ${c.Ch}.`, nextUp(E, S));
@@ -242,7 +243,7 @@ function write(E, S, k, x = {}) {
     box = ['The vote', ...f.slice(0, 5).filter((q, i) => !i || q.pc > 0).map(q => [`${last(q.n)}, ${nm(T[q.t])}`, q.pc + '%'])]; pic = { k: 'star', t: S.me, id: w.id, cup: 'heisman' }; cap = `${w.pos} ${w.n} of ${c.T}.`;
   }
   if (k === 'strong' || k === 'weak') {
-    const l = S.board.filter(r => r.st === 'signed').sort((a, q) => q.stars - a.stars || q.ovr - a.ovr); c.n = l.length; c.cr = E.classRank(S); mood = k === 'strong' ? 1 : -1; const st = n => `${num(n)}-star`;
+    const l = S.board.filter(r => r.st === 'signed').sort((a, q) => q.stars - a.stars || q.ovr - a.ovr); c.n = l.length; c.cr = E.classRank(S, 1); mood = k === 'strong' ? 1 : -1; const st = n => `${num(n)}-star`;
     if (l[0]) b.push(`The best of the group is ${l[0].pos} ${l[0].n}, a ${st(l[0].stars)} recruit${l[0].near ? ' from close to home' : ''}.`); if (l[1]) b.push(`${l[1].pos} ${l[1].n} ${l[2] ? `and ${l[2].pos} ${l[2].n} are` : 'is'} also coming.`); const no = (S.sd || []).filter(z => !z.ok).map(z => S.board.find(r => r.id === z.id)).filter(Boolean)[0]; if (no) b.push(`${no.pos} ${no.n} waited until today and picked ${nm(T[no.rv])}.`); b.push(l.length ? `The new ${l.length > 1 ? 'players join' : 'player joins'} the team before week 1.` : `Not one recruit signed with ${c.T} this year.`);
     box = l.length ? ['The class', ...l.slice(0, 5).map(r => [`${r.pos} ${last(r.n)}`, r.stars + ' star' + (r.stars > 1 ? 's' : '')])] : five(E, S); pic = l.length ? { k: 'faces', t: S.me, ids: l.slice(0, 3).map(r => r.id) } : { k: 'coach', t: S.me, up: 1 }; cap = l.length ? `${l.length > 1 ? 'From left: ' : ''}${l.slice(0, 3).map(r => last(r.n)).join(', ')}.` : `${c.Cn} on signing day.`;
   }
@@ -318,7 +319,7 @@ function note(E, S, k, x) {
   if (k === 'field') { const l = S.last, cc = S.po && S.po.cc && S.po.cc.s && l && l.big && l.big.k === 'cc'; if (S.po.champs.includes(S.me)) L.push(['conf', 80, cc ? { ...l } : {}]); if (S.hz && S.hz.win && S.hz.win.mine) L.push(['poty', 95, {}]); if (E.cyWon && E.cyWon(S)) L.push(['coty', 92, {}]); }
   if (k === 'year') { const r = S.hist[0], l = S.last; if (r.fired) L.push(['fired', 100, {}]); else if (r.title && l) L.push(['title', 100, { ...l }]); else if (E.seatNeed || r.seat !== undefined || S.seat !== undefined ? r.seat || S.seat : S.tenure > 0 && S.sec > 0 && S.sec < 25 && r.rw < S.exp) L.push(['seat', 90, {}]); }
   if (k === 'job') L.push(['job', 90, x || {}]);
-  if (k === 'sign' && !(S.hist[0] && S.hist[0].team !== S.me)) { const n = S.teams.filter(z => (z.lv === 2) === (t.lv === 2)).length, r = E.classRank(S), any = S.board.some(q => q.st === 'signed'); if (any && r <= Math.max(3, n * .1)) L.push(['strong', r < 4 ? 80 : 62, {}]); else if (!any || r > n * .62) L.push(['weak', any ? 50 : 60, {}]); }
+  if (k === 'sign' && !(S.hist[0] && S.hist[0].team !== S.me)) { const n = S.teams.filter(z => (z.lv === 2) === (t.lv === 2)).length, r = E.classRank(S, 1), any = S.board.some(q => q.st === 'signed'); if (any && r <= Math.max(3, n * .1)) L.push(['strong', r < 4 ? 80 : 62, {}]); else if (!any || r > n * .62) L.push(['weak', any ? 50 : 60, {}]); }
   if (k === 'field') { const aw = L.filter(l => NIGHT.includes(l[0])), a = pitch(E, S, L.filter(l => !aw.includes(l))); return pitch(E, S, aw, 'n') || a; }
   return pitch(E, S, L);
 }
