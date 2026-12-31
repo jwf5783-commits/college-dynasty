@@ -112,8 +112,11 @@ function stride(e) { const v = hyp(e.vx, e.vy * AR); e.ph = (e.ph || 0) + (v < .
 function finish(P, r, extra) { P.phase = 'end'; P.out = Object.assign({ r, y: 0, to: 0, hit: P.hit || 0, bad: P.bad }, extra); }
 function carry(P, e, k) { P.car = e; P.phase = 'run'; P.imm = Math.max(P.imm, k || .12); e.stop = 0; e.sy = 0; P.t2 = 0; }
 function down(P, note) { const c = P.car, y = Math.min(99 - P.los, Math.round(c.x - P.los)); finish(P, P.o.call, { y, who: c.k, note }); }
+// The ball is carried BALL yards ahead of the man. A first down needs the ball on the line, Math.round(x) below being Math.floor(x + BALL), and a touchdown the ball over the goal line.
+const BALL = .5, GOAL = 100 - BALL;
+const LEAP = .34; // seconds in the air
 function act(P, a) { // up | down | back | dive, only with the ball
-  if (P.phase !== 'run' || P.dive) return false; if (a === 'dive') { P.dive = .34; return true; } if (P.cool > 0) return false; P.cool = RUN.rc; if (a === 'back') { P.slow = RUN.bt; return true; } P.jt = RUN.jt; P.st = P.t; P.jd = a === 'up' ? -1 : 1; P.car.vy = P.jd * RUN.dy * 1.7 / RUN.jt; P.imm = .2; return true;
+  if (P.phase !== 'run' || P.dive) return false; if (a === 'dive') { P.dive = LEAP; return true; } if (P.cool > 0) return false; P.cool = RUN.rc; if (a === 'back') { P.slow = RUN.bt; return true; } P.jt = RUN.jt; P.st = P.t; P.jd = a === 'up' ? -1 : 1; P.car.vy = P.jd * RUN.dy * 1.7 / RUN.jt; P.imm = .2; return true;
 }
 // Hand the ball off on any pass play, before the snap or just after it.
 function handoff(P) {
@@ -136,8 +139,8 @@ function cutOff(P, d, c, s, m) {
 // Moves whoever has the ball. Returns true when that ends the play.
 function carrier(P) {
   const c = P.car, run = P.o.call === 'run'; P.t2 += DT; let vy = 0; if (run && c.x < P.los + .5) vy = clamp((P.lane - c.y) * 2.2, -8, 8); vy = c.sy = (c.sy || 0) + (vy - (c.sy || 0)) * Math.min(1, DT * 9 * (P.ice || 1) ** 2);
-  let vx = legs(P, c, run) * (run ? Math.min(1, .62 + P.t2 * .7) : 1) * (run && c.x < P.los ? .9 : 1) * Math.sqrt(Math.max(.3, 1 - (vy * AR / c.sp) ** 2)); if (P.jt > 0) vy += stepOver(P); if (P.dive) { P.dive -= DT; vx = 7.5; vy = 0; if (P.dive <= 0) { c.x = Math.min(c.x, 110); c.x >= 100 ? score(P) : down(P, 'dive'); return true; } }
-  c.vx = vx; c.vy = vy; stride(c); c.x += vx * DT; c.y += vy * DT; if (c.x >= 100) { c.vy = c.sy; score(P); return true; } if (c.y < .2 || c.y > WIDE - .2) { c.vy = c.sy; down(P, 'oob'); return true; } return false;
+  let vx = legs(P, c, run) * (run ? Math.min(1, .62 + P.t2 * .7) : 1) * (run && c.x < P.los ? .9 : 1) * Math.sqrt(Math.max(.3, 1 - (vy * AR / c.sp) ** 2)); if (P.jt > 0) vy += stepOver(P); if (P.dive) { P.dive -= DT; vx = 7.5; vy = 0; if (P.dive <= 0) { c.x = Math.min(c.x, 110); c.x >= GOAL ? score(P) : down(P, 'dive'); return true; } }
+  c.vx = vx; c.vy = vy; stride(c); c.x += vx * DT; c.y += vy * DT; if (c.x >= GOAL) { c.vy = c.sy; score(P); return true; } if (c.y < .2 || c.y > WIDE - .2) { c.vy = c.sy; down(P, 'oob'); return true; } return false;
 }
 // A kickoff coming to you. o: {ret, block, cover, lvl, rnd}. Same field, your own goal line is x = 0.
 const KY = [.2, 3.6, 6.8, 10, 13, 22, 25.2, 28.4, 31.4, 34.6];
@@ -203,7 +206,7 @@ function step(P) {
     // Any receiver the ball passes through can catch it on the way, once it is low enough.
     let got = 0; if (!b.tip && b.t > .07 && k < 1 && b.z < REACH) for (const r of P.rec) if (!b.seen.has(r) && passes(bx, by, b, r) < .6) { b.seen.add(r); P.tgt = r; P.air = hyp(b.x - b.x0, b.y - b.y0); got = 1; break; }
     if (k >= 1 || got) { const r = P.tgt, rd = r ? hyp(r.x - b.x, (r.y - b.y) * .7) : 99, d = near(D.filter(z => !z.free), b.x, b.y); if (got ? Math.max(b.x, r.x) > 110 : b.y1 < 0 || b.y1 > WIDE || b.x1 > 110) return finish(P, 'inc', { note: 'oob' });
-      if (rd < KN.cr) { const tight = tightOn(P, r), lob = b.type === 'sky' ? (r.ca - o.cover) / 150 : 0; let p = .94 + (r.ca - 73) * .0024 - Math.max(0, rd - .9) * .22 - tight * (.42 - (r.ca - 75) / 250 - lob) - (d.d < 3 ? clamp((o.los - 88) / 9, 0, 1) * KN.gl : 0) - wxp(P, 'rain') * .06 - wxp(P, 'snow') * .025; if (b.tip) p *= .45; if (b.type === 'bul') p -= .04; else if (P.air < 9) p += .05; if (R() < clamp(p, .08, .985)) { if (rd > .7) { r.x = b.x; r.y = b.y; } P.ball = null; if (r.x >= 100) { P.car = r; return score(P); } carry(P, r, .12); return; }
+      if (rd < KN.cr) { const tight = tightOn(P, r), lob = b.type === 'sky' ? (r.ca - o.cover) / 150 : 0; let p = .94 + (r.ca - 73) * .0024 - Math.max(0, rd - .9) * .22 - tight * (.42 - (r.ca - 75) / 250 - lob) - (d.d < 3 ? clamp((o.los - 88) / 9, 0, 1) * KN.gl : 0) - wxp(P, 'rain') * .06 - wxp(P, 'snow') * .025; if (b.tip) p *= .45; if (b.type === 'bul') p -= .04; else if (P.air < 9) p += .05; if (R() < clamp(p, .08, .985)) { if (rd > .7) { r.x = b.x; r.y = b.y; } P.ball = null; if (r.x >= GOAL) { P.car = r; return score(P); } carry(P, r, .12); return; }
         if (R() < tight * (KN.pk1 + (o.cover - r.v) / 200 + hard * .01)) return pick(P, d.e, 'pick');
         if (tight > .3 && !b.tip) return tip(P, b);
         return finish(P, 'inc', { note: tight > .3 ? 'broken up' : 'dropped' }); }
