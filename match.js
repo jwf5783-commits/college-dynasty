@@ -64,15 +64,15 @@ function hurt() {
 let skip = null, drv = null, lit = -9;
 /* ---- the seconds after a play. Rules: runoff, stopRun, stopClock and canKick in engine.js. ---- */
 // ro: the seconds that run after a play of yours: n how many, c the clock before them, t how long they have been on the screen, z when the last one is gone, end: they may end the half, f the finger on the button, s what to say over them (after a second look). tout: the timeout that was just taken.
-// With a timeout left they go by one at a time, RUN1 seconds each, and the box with four lights is there from the first moment. Without one there is nothing to decide, so they take .4 each. A tap anywhere else skips the wait.
-let ro = null, tout = null; const RUN0 = 0, RUN1 = 1;
-const wind = s => { const G = S.g, n = Math.min(G.ro || 0, G.clk), end = G.q % 2 === 0 && G.clk <= E.RUNOFF; ro = null; if (!n || G.rv) return; const z = RUN0 + (E.tempo(S)[0] ? Math.max(end ? 1.7 : 0, n * RUN1) : end ? Math.max(1.7, n * .75) : n * .4); ro = { n, z, c: G.clk, t: 0, end, s }; wait = Math.max(wait, z + (end ? .45 : .1)); };
+// With a timeout left they go by one at a time, RUN1 seconds each, and the box with four lights is there from the first moment. Without one they take .8 each. The clock never jumps: a tap anywhere else makes them go QUICK times as fast (q), and the box stays until the last one is gone.
+let ro = null, tout = null; const RUN0 = 0, RUN1 = 1, QUICK = 3;
+const wind = s => { const G = S.g, n = Math.min(G.ro || 0, G.clk), end = G.q % 2 === 0 && G.clk <= E.RUNOFF; ro = null; if (!n || G.rv) return; const z = RUN0 + (E.tempo(S)[0] ? Math.max(end ? 1.7 : 0, n * RUN1) : end ? Math.max(1.7, n * .75) : n * .8); ro = { n, z, c: G.clk, t: 0, end, s, q: 0 }; wait = Math.max(wait, z + (end ? .45 : .1)); };
 // Shows them on their own: after a second look, or when the app was closed while they ran. They start again, so closing the app never saves one.
 function rewait(s) { P = Play.create({ ...E.handOpts(S, 'run', set), cy: S.g.cy }); P.phase = 'end'; P.out = { r: 'run', y: 0, to: 0 }; mode = 'dead'; msg = ''; ui.innerHTML = ''; tk = 0; wait = s ? 2.4 : 0; tcam = null; wind(s); }
 const ran = () => Math.floor(ro.n * E.clamp((ro.t - RUN0) / (ro.z - RUN0), 0, 1) + 1e-6), timeB = () => ui.querySelector('[data-m=to]');
 const bigB = (n, hot, r) => B('to', `TIMEOUT <b>${n}</b>${r ? `<u>${'<s></s>'.repeat(r)}</u>` : ''}`, 'bk tmo' + (hot ? ' hot' : ''));
 function unwind(dt) {
-  const r = ro; if (r.f) { wait += dt; if ((r.f.t += dt) < .6) return; r.f = null; const q = timeB(); q && q.classList.remove('dnn'); } r.t += dt; const b = timeB(), n = E.tempo(S)[0]; view.clk = r.c - ran();
+  const r = ro; if (r.f) { wait += dt; if ((r.f.t += dt) < .6) return; r.f = null; const q = timeB(); q && q.classList.remove('dnn'); } r.t += dt * (r.q ? QUICK : 1); const b = timeB(), n = E.tempo(S)[0]; view.clk = r.c - ran();
   if (!b && n && r.t >= RUN0 - .1 && r.t < r.z) ui.innerHTML = bigB(n, r.end, r.n); else if (b && r.t > r.z + (r.end ? .3 : .1)) ui.innerHTML = ''; if (b) { const k = ran(); b.querySelectorAll('s').forEach((e, i, a) => e.classList.toggle('o', i >= a.length - k)); }
 }
 // A tap on the button stops the clock at the second that stood there when the finger came down. It also counts a little beside the button and with other fingers on the glass, but a swipe that was meant for the runner does not.
@@ -148,7 +148,7 @@ const hand = late => { if ((mode === 'pre' || mode === 'live') && Play.handoff(P
 const root = document.getElementById('stage');
 root.addEventListener('pointerdown', e => {
   if (!raf) return; if (window.Sfx) Sfx.wake(); if (press(e)) return; const b = e.target.closest('button'); if (b) { if (b.dataset.m && b.dataset.m.startsWith('t-')) { e.preventDefault(); flip(b.dataset.m.slice(2)); } return; } if (paused) return; e.preventDefault(); const q = pt(e);
-  if (q.y >= 0 && q.y < 32 && Math.abs(q.x - (W * .5 + 40) * 360 / H) < 46) return pause(); if (mode === 'msg') { if (!otc || msgT > .35) wait = Math.min(wait, .12); return; } if (mode === 'onside') return hurry(); if (mode === 'rev') return revTap(); if (mode === 'dead') { if (tk > .8 && !(P.out && P.out.td) && !(tout && tout.t < .7) && !(ro && ro.end && timeB())) wait = Math.min(wait, .06); return; } if (mode === 'show') { if (show.k === 'srs') return srTap(); if (show.t > (show.k === 'intro' ? .25 : .8)) show.t = Math.max(show.t, show.T - .34); return; } if (mode === 'kick') { if (kick.hold > 0) return; const k = kick, ok = k.m >= k.a && k.m <= k.a + k.w; fgKick(ok); return; }
+  if (q.y >= 0 && q.y < 32 && Math.abs(q.x - (W * .5 + 40) * 360 / H) < 46) return pause(); if (mode === 'msg') { if (!otc || msgT > .35) wait = Math.min(wait, .12); return; } if (mode === 'onside') return hurry(); if (mode === 'rev') return revTap(); if (mode === 'dead') { if (tk > .8 && !(P.out && P.out.td) && !(tout && tout.t < .7) && !(ro && ro.end && timeB())) { if (ro && ro.t < ro.z) { ro.q = 1; wait = Math.min(wait, (ro.z - ro.t) / QUICK + .12); } else wait = Math.min(wait, .06); } return; } if (mode === 'show') { if (show.k === 'srs') return srTap(); if (show.t > (show.k === 'intro' ? .25 : .8)) show.t = Math.max(show.t, show.T - .34); return; } if (mode === 'kick') { if (kick.hold > 0) return; const k = kick, ok = k.m >= k.a && k.m <= k.a + k.w; fgKick(ok); return; }
   // Before the snap a touch does nothing by itself: pulling back snaps the ball, and a tap on the running back hands it off.
   if (mode === 'pre') { if (!pull) { pull = { id: e.pointerId, x0: q.x, y0: q.y, x: q.x, y: q.y }; back = hitRB(q) ? e.pointerId : null; } else tap = { id: e.pointerId, y: q.y }; return; } if (mode !== 'live') return;
   if (!P.kind && P.phase === 'live' && P.o.call !== 'run') { if (!pull) { if (P.t > .05 && P.t < 1 && hitRB(q)) { hand(); run = { id: e.pointerId, ...q }; return; } pull = { id: e.pointerId, x0: q.x, y0: q.y, x: q.x, y: q.y }; } else tap = { id: e.pointerId, y: q.y }; } else run = { id: e.pointerId, ...q };
@@ -269,7 +269,7 @@ const CALLED = { side: ['INCOMPLETE', 'A CATCH'], fum: ['FUMBLE', 'NO FUMBLE'], 
 // The refs look at your play before it counts. From then on their call is what happened, until somebody proves them wrong.
 function refs() {
   cc = null; const e = P.car, b = P.ball, q = P.tgt, sd = y => Math.min(y, 36 - y), by = e && P.D.filter(d => !(d.stun > 0)).map(d => [d, Math.hypot(d.x - e.x, d.y - e.y)]).sort((a, c) => a[1] - c[1])[0];
-  const r = E.closeCall(S, callOf(), P.out, { x: e ? Play.ballAt(P) : 0, near: by ? by[1] : 99, over: P.dive !== 0 && e ? Math.max(0, P.dive) * 7.5 + e.x - 99.5 : 99, edge: e ? sd(e.y) : b ? sd(b.y1) : 99, off: q && b && !b.tip ? Math.hypot(q.x - b.x, (q.y - b.y) * .7) : 99, bx: b ? b.x : 0, run: P.t2 || 0, who: q && q.k }); if (!r) return;
+  const r = E.closeCall(S, callOf(), P.out, { x: e ? Play.ballAt(P) : 0, near: by ? by[1] : 99, over: P.dive !== 0 && e ? Math.max(0, P.dive) * 7.5 + e.x - 99.5 : 99, edge: P.shove ? 99 : e ? sd(e.y) : b ? sd(b.y1) : 99, off: q && b && !b.tip ? Math.hypot(q.x - b.x, (q.y - b.y) * .7) : 99, bx: b ? b.x : 0, run: P.t2 || 0, who: q && q.k }); if (!r) return;
   cc = [r, JSON.stringify(S)]; if (r.k === 'goal' && P.out.td && !r.u.td && by) P.by = by[0]; P.out = r.u; if (!e && r.k === 'side') { P.car = q; P.ball = null; q.x = b.x; q.y = E.clamp(b.y, -.4, 36.4); }
 }
 // The play has been counted as they called it: written down with all it takes to undo it.
