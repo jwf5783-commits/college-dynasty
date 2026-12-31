@@ -45,7 +45,7 @@ const LV = ['MAJOR', 'MID-MAJOR', 'MINOR'];
 // Difficulty. up: rating points added to every opponent. floor: no opponent is more than this far below you. lvl: how fast defenders move and react.
 // fake: chance a defense disguises its look. riv: how hard other schools recruit. exp: wins the athletic director takes off the goal. kick: speed of the kick meter.
 // Taken off the other defense in games played by hand, since real passing accuracy and rare breakaways cost points. Difficulty stays where it was.
-const EASE = S => S.dif === 'ext' ? 15 : 18;
+const EASE = S => S.dif === 'ext' ? 17 : 20;
 const DIF = {
   dyn: { n: 'DYNAMIC', up: 0, floor: 99, lvl: 0, fake: .2, riv: 1, exp: 0, kick: 1 },
   easy: { n: 'EASY', up: -6, floor: 99, lvl: -3, fake: .08, riv: .85, exp: 0, kick: .85 },

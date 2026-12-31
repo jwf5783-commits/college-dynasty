@@ -305,7 +305,7 @@ const CUPS = {
 };
 const px = (kind, metal, h, n) => { const z = Math.max(1, Math.round(h / 90)), H = Math.max(12, Math.round(h / z)); return { z, ...sculpt(H, d => (CUPS[kind] || CUPS.conf)(d, TONE[metal] && metal !== 'none' ? metal : 'gold', n), metal) }; }, made = new Map();
 const cup = (kind, metal = 'gold', h = 80, n = 0, raw) => { const key = [kind, metal, h, n].join(); if (!raw && made.has(key)) return made.get(key); const s = px(kind, metal, h, n), c = document.createElement('canvas'), o = document.createElement('canvas'); o.width = s.w; o.height = s.h; o.getContext('2d').putImageData(new ImageData(s.o, s.w, s.h), 0, 0); c.width = s.w * s.z; c.height = s.h * s.z; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(o, 0, 0, c.width, c.height); if (raw) return c; const u = c.toDataURL(); if (made.size > 300) made.clear(); made.set(key, u); return u; };
-const signs = new Map(); cup.mk = (h, build) => { let l = signs.get(build); if (!l) signs.set(build, l = {}); if (l[h]) return l[h]; const s = sculpt(h, build, 'gold'), c = document.createElement('canvas'); c.width = s.w; c.height = s.h; c.getContext('2d').putImageData(new ImageData(s.o, s.w, s.h), 0, 0); return l[h] = c; }; // a sculpture that is no trophy
+const signs = new Map(); cup.signs = signs; cup.mk = (h, build) => { let l = signs.get(build); if (!l) signs.set(build, l = {}); if (l[h]) return l[h]; const s = sculpt(h, build, 'gold'), c = document.createElement('canvas'); c.width = s.w; c.height = s.h; c.getContext('2d').putImageData(new ImageData(s.o, s.w, s.h), 0, 0); return l[h] = c; }; // a sculpture that is no trophy
 cup.px = px; cup.kinds = Object.keys(CUPS); cup.rivals = RIV; return cup;
 })();
 // The painted field of a bowl or a title game: a big sign at midfield, small ones at the 25s, and end zones with a border, the team and the name of the game. All of it is painted once into the picture of the field, dot by dot, so it stays sharp. It stands upright for the player whichever way he drives.
@@ -405,7 +405,10 @@ const turf = (() => {
   }
   return { mid, mark, end, paint, word, label, wide, ART };
 })();
-window.Art = { turf, man, cup, kitOf, strip, mob, squad, lead, fringe, chain, face, F, bowl, bowlDraw, IC, BL };
+// Stored pictures of people and signs. forget: paint them again when they are needed. lost: one of them, a different one each time, is empty.
+let turnN = 0;
+const forget = () => { for (const m of [cache, leads, cup.signs]) m.clear(); gang = null; }, lost = seen => { const l = [...cache.values()]; if (!l.length) return false; const c = l[turnN++ % l.length]; return !seen(c, 0, 0, c.width, c.height); };
+window.Art = { forget, lost, turf, man, cup, kitOf, strip, mob, squad, lead, fringe, chain, face, F, bowl, bowlDraw, IC, BL };
 /* ---- the trophy room: old rivalry trophies, retired jerseys and the hall itself ---- */
 const RELIC = {
   bell: '.....ddd.....|.....d.d.....|....YYYYY....|...YWYYYYy...|...YWYYYYy...|...YWYYYYy...|..YYWYYYYyy..|..YWYYYYYyy..|..YWYYYYYyy..|.YYWYYYYYyyy.|.YYYYYYYYyyy.|yyyyyyyyyyyyy|.....kkk.....',
