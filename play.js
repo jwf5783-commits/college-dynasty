@@ -42,7 +42,7 @@ function deepD(P, r) { const k = clamp((P.air - 13) / 9, 0, 1); if (!k) return 0
 // yc, yd, yf: the same for everybody after a catch, all of it after yf yards, unless he got loose (RUN.go). What his Speed is worth then is how often he gets loose. dp: what a defender next to him takes off a deep catch. ti: what a man all over him costs the catch.
 // A bad ball: br, bs: how late and how fast the receiver turns to it, bc: how much of his reach is left, bm: how far off it is. pr: how near a defender must be to pick it off. p1, p2: picks on a ball to a covered man and on one nobody touched, pf, pb: how much a gamble (forced) adds to each. ha: sure hands. gl: what a defender takes off at the goal line. bk: how much an easy level helps him break tackles after a catch. kd: a ball he loses with a defender that close was knocked away, not dropped.
 // off: see OFF. arm: yards of range for each point of Arm strength.
-const NX = { sp: 1.09, ss: .004, yc: 1.19, yd: .004, yf: 1.5, ti: .64, br: .4, bs: .95, bc: .55, bm: 1.1, pr: 3.2, p1: .045, p2: .08, pb: .95, pf: .32, dp: .25, bk: .0015, kd: 2.4, gl: 0, ha: .955, arm: .42, off: [[0, 1], [9, 4.4], [13, 14], [16, 36], [25, 66], [40, 86]] };
+const NX = { sp: 1.09, ss: .004, yc: 1.19, yd: .004, yf: 1.5, ti: .64, br: .4, bs: .95, bc: .55, bm: 1.1, pr: 3.2, p1: .045, p2: .08, pb: .95, pf: .32, dp: .25, bk: .0015, kd: 2.4, gl: 0, ha: .955, arm: .2, off: [[0, 1], [9, 4.4], [13, 14], [16, 36], [25, 66], [40, 86]] };
 // A defender the receiver has run past.
 const past = (r, d) => { const v = hyp(r.vx, r.vy * AR); return v > 2.5 && ((d.x - r.x) * r.vx + (d.y - r.y) * AR * r.vy * AR) / v < -.5; };
 const hound = (P, d, r) => !d.sp ? 0 : r.sp * clamp(NX.sp + (d.cv - able(r)) * NX.ss, .75, 1.02) * clamp((r.x - P.los - 3) / 5, 0, 1);
@@ -82,12 +82,12 @@ function create(o) {
 const wxp = (P, k) => P.o.wx && P.o.wx.k === k ? P.o.wx.p : 0;
 function chill(P, wx) { P.o.wx = wx; const p = wxp(P, 'snow'); if (p) { P.ice = 1 - .16 * p; for (const e of [...P.D, ...(P.ol || []), ...P.rec, ...(P.A || []), P.ret]) if (e) e.sp *= 1 - (e.role ? .055 : .06) * p; } return P; }
 // What the wind does to a ball that comes down at (x, y): high, long throws drift, a bullet does not. aim() already counts it, so the line on the screen is where the ball goes.
-function blow(P, t, type) { const w = wxp(P, 'wind') && P.o.wx.w; if (!w) return t; const f = w / 6 * clamp((t.d - 12) / 20, 0, 1) * ({ sky: 1.8, bul: 0 }[type] ?? .9), x = t.x + f, y = clamp(t.y + f * 1.1, Math.min(t.y, .8), Math.max(t.y, WIDE - .8)); const l = hyp(x - P.qb.x, y - P.qb.y), m = l > 40 && l > t.d ? Math.max(40, t.d) / l : 1; return { ...t, x: P.qb.x + (x - P.qb.x) * m, y: P.qb.y + (y - P.qb.y) * m }; }
-// 40 yards is the longest throw there is, and only a maxed-out star arm gets there. An average arm throws about 29, a weak one 20.
-// o.wear is how many yards a tired or beaten-up quarterback has lost.
-const maxRange = P => Math.max(13, clamp(40 - (98 - (P.o.arm || P.o.qb)) * NX.arm, 15, 40) - (P.o.wear || 0)), BUL = 30;
-// How far each throw can go. Nobody throws a bullet more than 30 yards.
-const rangeOf = (P, type) => type === 'bul' ? Math.min(BUL, maxRange(P) * TYPES.bul.range) : maxRange(P) * TYPES[type].range;
+function blow(P, t, type) { const w = wxp(P, 'wind') && P.o.wx.w; if (!w) return t; const f = w / 6 * clamp((t.d - 12) / 20, 0, 1) * ({ sky: 1.8, bul: 0 }[type] ?? .9), x = t.x + f, y = clamp(t.y + f * 1.1, Math.min(t.y, .8), Math.max(t.y, WIDE - .8)); const s = stand(P), l = flat(x - s, y - P.qb.y), m = l > FAR && l > t.d ? Math.max(FAR, t.d) / l : 1; return { ...t, x: s + (x - s) * m, y: P.qb.y + (y - P.qb.y) * m }; }
+// FAR: the longest throw there is, in yards on the screen from where he stands, and only a maxed-out star arm gets there. An average arm throws about 20, a weak one 16. He stands five yards behind the line.
+// o.wear is how tired or beaten up he is. It costs him .6 yards a point.
+const FAR = 25, maxRange = P => Math.max(12, clamp(FAR - (98 - (P.o.arm || P.o.qb)) * NX.arm, 14, FAR) - (P.o.wear || 0) * .6);
+// How far each throw can go. A bullet goes three quarters as far.
+const rangeOf = (P, type) => maxRange(P) * TYPES[type].range;
 function spec(P, type, dist) { const k = TYPES[type], far = Math.max(0, dist - 20); return { T: k.base + (dist - far * .25) / k.v, pk: Math.max(.6, k.pk + (dist - far * .35) * k.pd) }; }
 // How high the ball is at u of the flight. The dots, the ball on the screen and everyone's reach use this same curve.
 const high = (pk, u) => 1.9 - u * .9 + pk * 4 * u * (1 - u);
@@ -96,7 +96,7 @@ const flat = (dx, dy) => hyp(dx, dy * .475), glide = (T, u) => (1 - Math.exp(-1.
 // Turns a pull (in yards) into a landing point, limited by the arm.
 // It is measured from the spot he throws from, so dropping back from under center does not move it.
 const stand = P => P.uc ? P.los - 5 : P.qb.x;
-function aim(P, dx, dy, type) { const r = rangeOf(P, type), d = hyp(dx, dy), s = d > r ? r / d : 1; return blow(P, { x: stand(P) + dx * s, y: P.qb.y + dy * s, d: Math.min(d, r), max: d >= r }, type); }
+function aim(P, dx, dy, type) { const r = rangeOf(P, type), d = flat(dx, dy), s = d > r ? r / d : 1; return blow(P, { x: stand(P) + dx * s, y: P.qb.y + dy * s, d: Math.min(d, r), max: d >= r }, type); }
 // A throw lands where it was aimed, give or take half a yard. Now and then one gets away from him, and then it is clearly a bad ball that everybody can see, and P.bad says why.
 // OFF: the chance of that, in percent, for a 50 passer with nobody near him, by the yards on the screen. It shrinks to almost nothing for a 98. The marker shows it while you aim.
 // MISS: after one bad ball, or two, the next one is that much less likely to be another (o.miss). He settles down.

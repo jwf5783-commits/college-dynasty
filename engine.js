@@ -222,7 +222,8 @@ function expWins(S) {
 }
 const regoal = S => { S.exp = expWins(S); S.gx = dif(S).exp; const g = S.goals.find(x => x.k === 'wins'); if (g) { g.n = S.exp; g.t = `Win ${S.exp} regular-season games`; } };
 function setSlate(S, k) { if (k === S.slate) return; const g = S.goals[2]; S.slate = k; mkSched(S); mkGoals(S); S.goals[2] = g; rank(S); }
-// Conference rounds fill the end of the season and the last one is the rivalry round. Everyone without a conference game that week plays someone from outside.
+// Conference play starts in week 3 for every league and the last round is the rivalry round. LATE: which of the later playing weeks a league leaves open for a game outside it, the first ones first. A league with more games leaves fewer open, so there is always somebody to play. Everyone without a conference game that week plays someone from outside.
+const LATE = [5, 8, 3, 7, 10, 4, 9, 6], leagueWks = (wk, k) => k > 10 ? wk.slice(-k) : wk.filter((_, i) => i > 1 && !LATE.slice(0, 10 - k).includes(i));
 // How many weeks this season has, and whether nobody plays in week w.
 const wkN = S => S && S.sched && S.sched.length || WEEKS, offWk = (S, w) => !!(S.sched && S.sched[w] && !S.sched[w].length);
 function mkSched(S) {
@@ -233,7 +234,7 @@ function mkSched(S) {
     if (ids.includes(S.me)) ids = [S.me, ...ids.filter(i => i !== S.me)];
     const seen = new Set(), a = []; for (const i of ids) if (!seen.has(i)) { const v = T[i].rv, r = ids.includes(v) && !seen.has(v) ? v : [ids.find(j => !seen.has(j) && j !== i && !ids.includes(T[j].rv)), ids.find(j => !seen.has(j) && j !== i)].find(x => x !== undefined); seen.add(i); if (r !== undefined) seen.add(r); a.push([i, r === undefined ? -1 : r]); }
     let arr = a.map(x => x[0]).concat(a.map(x => x[1]).reverse()); const m = arr.length, rounds = []; for (let r = 0; r < m - 1; r++) { const g = []; for (let i = 0; i < m / 2; i++) g.push([arr[i], arr[m - 1 - i]]); rounds.push(g); arr = [arr[0], arr[m - 1], ...arr.slice(1, m - 1)]; }
-    const k = Math.min(c.k, m - 1), use = [...shuffle(S, rounds.slice(1)).slice(0, k - 1), rounds[0]], slots = wk.slice(-k); wk.forEach(w => { const r = slots.indexOf(w); if (r < 0) { idle[w].push(...ids); return; } for (const [x, y] of use[r]) x < 0 || y < 0 ? idle[w].push(Math.max(x, y)) : add(w, x, y); });
+    const k = Math.min(c.k, m - 1), use = [...shuffle(S, rounds.slice(1)).slice(0, k - 1), rounds[0]], on = use.findIndex((r, i) => i < k - 1 && r.some(g => g.includes(S.me) && !g.includes(-1))); if (on > 0) [use[0], use[on]] = [use[on], use[0]]; const slots = leagueWks(wk, k); wk.forEach(w => { const r = slots.indexOf(w); if (r < 0) { idle[w].push(...ids); return; } for (const [x, y] of use[r]) x < 0 || y < 0 ? idle[w].push(Math.max(x, y)) : add(w, x, y); });
   });
   const mine = S.tenure > 1 ? rate(me(S)) : (rate(me(S)) + class1(me(S).pres)) / 2, shift = { easy: -14, mid: 0, hard: 14 }[S.slate];
   for (const w of wk) {
