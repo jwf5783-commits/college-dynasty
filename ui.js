@@ -26,7 +26,7 @@ function fit() {
 const inset = z => { const l = IN.l * z, r = IN.r * z; return { l, r, t: IN.t * z, b: IN.b * z, y: (IN.y || 0) * z, tx: Math.round(Math.max(8, rot ? l + 3 : Math.min(l, 16))), rx: Math.round(rot ? Math.max(8, r) : Math.max(8, Math.min(r - (IN.g || 0) * z, 16)) + (IN.g || 0) * z) }; };
 const toStage = e => { const r = stage.getBoundingClientRect(); return rot ? { x: (e.clientY - r.top) / k, y: (r.right - e.clientX) / k } : { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
 // A preview career is never saved.
-const VER = 26, SHOWN = '15.1'; let quiet = 0, seenAt = 0, askT = 0;
+const VER = 27, SHOWN = '15.2'; let quiet = 0, seenAt = 0, askT = 0;
 // held: what the slot held when this copy of the game last read or wrote it. If it holds something else now, the career was played on in another tab, and the newest one always wins.
 let warned = 0, held = null, stale = 0, bk = ''; const save = () => { if (!S || S.demo || stale) return; const k = KEY(slot), t = JSON.stringify(S); if (behind()) return newer(); if (put(k, t) || slim() && put(k, t)) { held = t; warned = 0; return; } if (Date.now() - warned > 120e3) { warned = Date.now(); setTimeout(() => toast('THIS PHONE IS NOT LETTING THE GAME SAVE'), 0); } };
 const behind = () => { const t = get(KEY(slot)); return stale || t !== null && t !== held; }, slim = () => { for (let n = 1; n < 6; n++) put(KEY(n) + '-bak', null); return 1; };
@@ -803,7 +803,7 @@ function rcPage() {
   }
   if (shut) { const four = L.slice(0, 4).sort((a, c) => last(a) < last(c) ? -1 : last(a) > last(c) ? 1 : a.id - c.id); return four.map((x, i) => rcCard(x, -1, opt(x, i))).join('') + `<div class="rce" style="width:${W}px"><img alt="" src="${rcEnv}"><span><b class="y">THE ENVELOPE IS STILL CLOSED.</b><br>THESE FOUR ARE INVITED. ONE OF THEM IS THE BEST PLAYER IN THE COUNTRY.</span>${b('cont', 'OPEN IT &gt;', { c: 'best' })}</div>`; }
   const m0 = L.findIndex(x => x.mine), far = L.findIndex((x, i) => i > 3 && x.mine), rest = L.slice(4, 12), line = pre ? 'THE FIRST VOTE COMES AFTER WEEK 1. STATS, WINS AND YOUR RANKING ALL COUNT.' : rcLine(L, m0) || (S.phase === 'post' ? 'THE LAST VOTE COMES RIGHT AFTER THE TITLE GAMES.' : 'STATS, WINS, YOUR RANKING AND BIG PLAYS IN BIG GAMES COUNT.'), row1 = i => rcRow(L[i], i, opt(L[i], i)), l2 = pre ? '' : rcLine2(L);
-  return L.slice(0, 4).map((x, i) => rcCard(x, i, opt(x, i))).join('') + `<div class="rcl${l2 ? ' up' : ''}">${line}${l2 ? `<br>${l2}` : ''}</div>` + list(pre ? 'ALSO WORTH WATCHING' : 'IN THE HUNT', rest.map((x, i) => row1(i + 4)).join('') + past, l2 ? 162 : 156, far > 7 ? row1(far) : '');
+  return L.slice(0, 4).map((x, i) => rcCard(x, i, opt(x, i))).join('') + `<div class="rcl${l2 ? ' two' : ''}">${line}${l2 ? `<br>${l2}` : ''}</div>` + list(pre ? 'ALSO WORTH WATCHING' : 'IN THE HUNT', rest.map((x, i) => row1(i + 4)).join('') + past, l2 ? 162 : 156, far > 7 ? row1(far) : '');
 }
 // The badge on the home page: x, w the free line, l and r the letters that stand left and right of it.
 function rcBadge(x, w, l, r) {

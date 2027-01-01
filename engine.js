@@ -891,13 +891,16 @@ const MATCH = { run: { box: -2.2, base: 0, shell: 2 }, short: { box: .06, base: 
 // Seconds in a quarter, and what a play costs when nobody timed it. The clock runs while the ball is live, and a little longer after a play of yours that ends in bounds (runoff). GL is the length of a game next to the usual one.
 const lenOf = S => S.qlen || 60, GL = S => lenOf(S) / 60, PLAY = 4, THEM = 3.5;
 // Your team as it is on the field now, after an injury. A game that an older version began has no back: it gets all of it, like it did there.
-const fieldU = (S, g) => { const u = units(S), v = thin(S) * (g.back ?? 1); u.rd += v; u.pd += v; return u; };
+const extra = (S, g) => thin(S) * (g.back ?? 1) - hole(S) * (g.hole || 0), fieldU = (S, g) => { const u = units(S), v = extra(S, g); u.rd += v; u.pd += v; return u; };
 const WEAK = [68, 82, .9]; // from this offense down, up to this one, how much
+// SHORT: from this yard line on there is less field to cover, so that much of HOLE comes back: they get their points, but more often three than seven.
+// HOLE: what a team gives away on defense in a game played by hand, by the same count of real defenders as LIFT. Set so that on extreme an equal team is stopped on about 15% of its drives with two of them, 20% with three, 25% with four. HOLES: how much of that on each level.
+const HOLE = [23, 21, 29, 37, 38, 37, 29], HOLES = { ext: 1, hard: .7, dyn: .5, med: .2, easy: .1 }, SHORT = [78, 50], hole = S => { const s = starters(S); return along(HOLE, goods([...s.DL, ...s.LB, ...s.DB], walkOf(S))); };
 function startGame(S, opp, home, tag, big) {
   const o = S.teams[opp], u = setMine(S), D = dif(S), d = D.up + target(S), hf = home === null ? 0 : (home ? 1.5 + fx(S, 'stad') * .5 : -1.5), lo = rate(me(S)) - D.floor + target(S);
   // The best offenses run over a team with one or two real defenders, an ordinary one only sometimes: that is where it gets most of THIN back in played games too.
-  const weak = clamp((WEAK[1] - o.off) / (WEAK[1] - WEAK[0]), 0, 1) * WEAK[2]; { const v = thin(S) * weak; u.rd += v; u.pd += v; } // kept in g.back, so that it is still there after an injury (fieldU)
-  S.g = { opp, home, tag, us: 0, them: 0, q: 1, clk: lenOf(S), side: 'O', pos: 25, down: 1, togo: 10, log: [], over: 0, ot: 0, box: {}, u, oOff: Math.max(o.off + d, lo) - hf - OO(S), own: [OO(S), OD], back: weak, oDef: Math.max(o.def + d, lo) - hf - OD, fake: D.fake, kv: D.kick, lean: .35 + rnd(S) * .3, hf, tgt: target(S), big: big || null, wx: wxGame(S, opp, home, big) };
+  const weak = clamp((WEAK[1] - o.off) / (WEAK[1] - WEAK[0]), 0, 1) * WEAK[2] * (1 - (HOLES[S.dif] ?? 1)), gap = HOLES[S.dif] ?? 1; { const v = extra(S, { back: weak, hole: gap }); u.rd += v; u.pd += v; } // kept in g.back, so that it is still there after an injury (fieldU)
+  S.g = { opp, home, tag, us: 0, them: 0, q: 1, clk: lenOf(S), side: 'O', pos: 25, down: 1, togo: 10, log: [], over: 0, ot: 0, box: {}, u, oOff: Math.max(o.off + d, lo) - hf - OO(S), own: [OO(S), OD], back: weak, hole: gap, oDef: Math.max(o.def + d, lo) - hf - OD, fake: D.fake, kv: D.kick, lean: .35 + rnd(S) * .3, hf, tgt: target(S), big: big || null, wx: wxGame(S, opp, home, big) };
   S.g.dir = chance(S, .5) ? 1 : -1; S.g.recv = S.g.side = chance(S, .5) ? 'O' : 'D'; S.g.kr = S.g.side === 'O' ? 1 : 0; S.g.pl = Object.values(starters(S)).flat().map(p => p.id); newLook(S); gdStart(S); { const q = big && big.k === 'riv' ? null : grudge(S, opp); if (q) S.g.gr = q; } if (home && srOn(S)) S.g.sr = 1; { const v = hzVs(S, opp); if (v) S.g.vs = v; } if (blackout(S) === 'on') S.g.blk = 1; pulse(S); return S.g;
 }
 // Injuries happen on contact, during the game. lv 1 is a knock, 2 is a real injury a player can still try to play on, 3 means they have to come out.
@@ -1210,11 +1213,12 @@ function defend0(S, d, to) { const fix = redo, g = S.g; if (g && g.pat) pat(S); 
 let redo = null;
 function drive(S, d) {
   const g = S.g; if (!g || g.over || g.side !== 'D') return null;
-  let pos = g.pos, down = 1, togo = 10, n = 0, runs = 0, tr = null; const pl = [], from = pos, off = { run: g.oOff, short: g.oOff, deep: g.oOff }, nz = noise(S), def = { rd: g.u.rd + nz, pd: g.u.pd + nz, hk: g.u.hk }, ds = starters(S), D7 = [...ds.DL, ...ds.LB, ...ds.LB, ...ds.DB]; let txt;
+  let pos = g.pos, down = 1, togo = 10, n = 0, runs = 0, tr = null; const pl = [], from = pos, off = { run: g.oOff, short: g.oOff, deep: g.oOff }, nz = noise(S), def = { rd: g.u.rd + nz, pd: g.u.pd + nz, hk: g.u.hk }, ds = starters(S), D7 = [...ds.DL, ...ds.LB, ...ds.LB, ...ds.DB], tight = (g.hole || 0) * SHORT[1]; let txt, near = 0;
   if (knee(S)) { n = fits(g.clk); txt = 'They take a knee.'; logp(g, txt, 0); endPoss(S, 'O', 25); g.plays = (g.plays || 0) + n; return { d, from, to: Math.max(1, from - n), n, dn: n, pl, txt, pat: null, kn: 1 }; }
   for (; ;) {
     if (down > 4) { txt = 'Stop! They fail on fourth down.'; logp(g, txt, 2); endPoss(S, 'O', 25); break; } if (down === 4 && !(g.ot && otGo(g, g.them - g.us, pos))) { if (pos > 60) { const ok = chance(S, fgP(wxLeg(70, pos, wxKick(g, 1)), pos)); if (ok) g.them += 3; txt = ok ? `They settle for a field goal after ${n} play${n === 1 ? '' : 's'}.` : 'Their field goal misses!'; logp(g, txt, ok ? 0 : 1); endPoss(S, 'O', ok ? 25 : 100 - pos); g.kr = ok && !g.ot ? 1 : 0; break; } txt = `Stop! They punt after ${n} play${n === 1 ? '' : 's'}.`; logp(g, txt, 1); endPoss(S, 'O', Math.max(100 - Math.round(pos + 41 - wxKick(g, 1) * .8), 12)); break; }
-    if (g.home === true) { const z = noise(S, { down, togo, pos, clk: g.clk - n * PLAY }); def.rd = g.u.rd + z; def.pd = g.u.pd + z; } // louder on third and fourth down
+    if (g.home === true) { const z = noise(S, { down, togo, pos, clk: g.clk - n * PLAY }); def.rd = g.u.rd + z; def.pd = g.u.pd + z; near = 0; } // louder on third and fourth down
+    const cover = pos >= SHORT[0] ? tight : 0; def.rd += cover - near; def.pd += cover - near; near = cover;
     n++; const c = chance(S, clamp(g.lean + (togo < 4 ? .2 : togo > 9 ? -.12 : 0), .1, .9)) ? 'run' : chance(S, .68) ? 'short' : 'deep'; if (c === 'run') runs++;
     const r = snap(S, c, off, def, chance(S, .8) ? d : 'base'); pl.push([pos, down, togo, c, r.r, r.y, r.to]);
     const fix = redo; if (fix && fix.n === n) { if (fix.k === 'side') { r.r = 'inc'; r.y = 0; } else if (fix.k === 'fum') { r.to = 1; pos += r.y - (c === 'deep' ? 18 : 4); } else r.y = 99 - pos; if (fix.end && !r.to) { txt = 'They run out of time.'; logp(g, txt, 1); endPoss(S, 'O', 25); break; } }
@@ -1403,7 +1407,7 @@ function hype(S) {
   return clamp(h + (g.blk ? .12 : 0) + (g.ot ? .12 : 0), 0, 1);
 }
 function setBlack(S) { const k = blackout(S); if (S.g || !k) return ''; const off = k !== 'can'; S.black = off ? null : S.week; if (off) S.nob = S.week; return off ? '' : 'on'; }
-function simGame(S) { let n = 0; { const g = S.g, o = g && g.own; if (o) { g.oOff += o[0]; g.oDef += o[1]; const v = thin(S) * (1 - (g.back ?? 1)); g.u.rd += v; g.u.pd += v; g.back = 1; g.own = 0; } } noFlag(S); runoff(S); while (!S.g.over && n++ < 400) autoCall(S); }
+function simGame(S) { let n = 0; { const g = S.g, o = g && g.own; if (o) { g.oOff += o[0]; g.oDef += o[1]; const k = g.hand > 3 ? .35 : 1, b = g.back ?? 1, e = extra(S, g); g.back = b + (1 - b) * k; g.hole = (g.hole || 0) * (1 - k); const v = extra(S, g) - e; g.u.rd += v; g.u.pd += v; g.own = 0; /* a game you began yourself gets only a part back, or SIM GAME would be the way to protect a lead */ } } noFlag(S); runoff(S); while (!S.g.over && n++ < 400) autoCall(S); }
 
 /* ---------- Senior Day, revenge games, the watch list ---------- */
 // Senior Day is the last home game of the regular season: its week, or -1. Everybody in his last year is honored, hurt or suspended too. Not a man who sits this season out: he is back for another one.
